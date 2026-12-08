@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Apex — Spa &amp; Fitness | Web Sitesi &amp; Müşteri Takip Sistemi</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Üst Navigasyon -->
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand" onclick="switchMode('web')">
+        <div class="brand-logo-wrap">
+          <img src="assets/images/apex-logo.jpg" alt="The Apex Spa & Fitness Logo" />
+        </div>
+        <div>
+          <div class="brand-title">THE APEX • SPA &amp; FITNESS</div>
+          <div class="brand-sub">Mövenpick Otel • Kayapınar / Diyarbakır</div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <nav class="mode-switch" aria-label="Sistem Modları">
+          <button class="mode-btn active" data-mode="web" onclick="switchMode('web')">Web Sitesi</button>
+          <button class="mode-btn" data-mode="crm" onclick="switchMode('crm')">İşletme &amp; CRM</button>
+          <button class="mode-btn" data-mode="member" onclick="switchMode('member')">Üye QR Kartı</button>
+        </nav>
+        <button id="theme-toggle-btn" class="theme-toggle" title="Koyu Slate / Açık Mermer Teması" onclick="toggleTheme()">☀️</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========================================================= -->
+  <!-- MOD 1: KURUMSAL WEB SİTESİ (SADE VİTRİN + RANDEVU)        -->
+  <!-- ========================================================= -->
+  <main id="mode-web">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="container">
+        <div class="hero-grid">
+          <div>
+            <div class="hero-pills">
+              <span class="pill">Ferah</span>
+              <span class="pill">Temiz</span>
+              <span class="pill">Sakin</span>
+              <span class="pill">Avantajlı</span>
+            </div>
+            <h1 class="hero-title">
+              Antrenman Gücü ve <span>Termal Huzur</span> Tek Çatıda
+            </h1>
+            <p class="hero-desc">
+              Diyarbakır Kayapınar Mövenpick Otel bünyesindeki <strong>The Apex Spa &amp; Fitness</strong>; Technogym spor salonu, kapalı havuz, sauna/hamam, masaj terapileri ve ayrı üyelik seçenekleriyle hizmet verir.
+            </p>
+            <div style="display:flex; flex-wrap:wrap; gap:12px;">
+              <a href="#web-booking" class="btn btn-primary">Online Randevu &amp; Kayıt</a>
+              <a href="#web-packages" class="btn">Spor &amp; Spa Üyelikleri</a>
+              <button class="btn btn-teal" onclick="switchMode('member')">Üye QR Kartım</button>
+            </div>
+          </div>
+
+          <div class="hero-showcase">
+            <img class="hero-showcase-img" src="assets/images/cardio-treadmills.jpg" alt="The Apex Spa & Fitness Salon Görünümü" />
+            <div class="hero-showcase-footer">
+              <div>
+                <strong style="color:#7dd3fc;">Açık • 07:00 – 23:00</strong>
+                <div style="font-size:11.5px; color:#cbd5e1;">Mövenpick Otel • Kayapınar / Diyarbakır</div>
+              </div>
+              <span class="badge badge-success">Canlı Doluluk</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Canlı Alan Doluluk Göstergeleri -->
+        <div class="occupancy-grid">
+          <div class="occ-card">
+            <div class="occ-top">
+              <span>Spor Salonu</span>
+              <strong style="color:var(--success);">%38 • Sakin</strong>
+            </div>
+            <div class="progress-track"><div class="progress-fill" style="width:38%; background:var(--success);"></div></div>
+          </div>
+          <div class="occ-card">
+            <div class="occ-top">
+              <span>Kapalı Havuz</span>
+              <strong style="color:var(--teal);">%26 • 28°C</strong>
+            </div>
+            <div class="progress-track"><div class="progress-fill" style="width:26%; background:var(--teal);"></div></div>
+          </div>
+          <div class="occ-card">
+            <div class="occ-top">
+              <span>Sauna &amp; Hamam</span>
+              <strong style="color:var(--accent-bright);">%45 • Hazır</strong>
+            </div>
+            <div class="progress-track"><div class="progress-fill" style="width:45%;"></div></div>
+          </div>
+          <div class="occ-card">
+            <div class="occ-top">
+              <span>Masaj Odaları</span>
+              <strong id="web-open-slots" style="color:var(--accent-bright);">Müsait</strong>
+            </div>
+            <div class="progress-track"><div class="progress-fill" style="width:65%;"></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4 Hizmet Alanı + Galeri -->
+    <section class="section">
+      <div class="container">
+        <div class="services-grid" style="margin-bottom:32px;">
+          <div class="card card-accent">
+            <div class="eyebrow">01 / Spor Salonu</div>
+            <h3>Fitness &amp; PT</h3>
+            <p class="muted" style="font-size:13px; margin:8px 0 0;">Technogym kardiyo, serbest ağırlık ve birebir antrenör (PT) seansları.</p>
+          </div>
+          <div class="card">
+            <div class="eyebrow">02 / Havuz</div>
+            <h3>Kapalı Havuz</h3>
+            <p class="muted" style="font-size:13px; margin:8px 0 0;">Isıtmalı kapalı yüzme havuzu, kulvar kullanımı ve özel yüzme dersi.</p>
+          </div>
+          <div class="card">
+            <div class="eyebrow">03 / Termal</div>
+            <h3>Sauna &amp; Hamam</h3>
+            <p class="muted" style="font-size:13px; margin:8px 0 0;">Fin saunası, buhar odası ve geleneksel Türk hamamı ile yenilenme.</p>
+          </div>
+          <div class="card">
+            <div class="eyebrow">04 / Masaj</div>
+            <h3>Masaj Terapileri</h3>
+            <p class="muted" style="font-size:13px; margin:8px 0 0;">Bali, sporcu masajı ve aromaterapi için oda &amp; terapist randevusu.</p>
+          </div>
+        </div>
+
+        <div class="section-header">
+          <div>
+            <div class="eyebrow">Tesisten Kareler</div>
+            <h2 class="section-title">Apex Gym &amp; Fit Galerisi</h2>
+          </div>
+          <span class="muted" style="font-size:13px;">Büyütmek için fotoğraflara tıklayın</span>
+        </div>
+
+        <div id="bento-gallery" class="bento-gallery"></div>
+      </div>
+    </section>
+
+    <!-- Ayrı Üyelik Seçenekleri -->
+    <section id="web-packages" class="section" style="padding-top:10px;">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <div class="eyebrow">Ayrı Kayıt &amp; Üyelik Sistemi</div>
+            <h2 class="section-title">Spor Salonu ve Spa Üyelikleri</h2>
+          </div>
+          <span class="muted" style="font-size:13px;">İhtiyacınıza göre ayrı ayrı veya birlikte kayıt oluşturabilirsiniz</span>
+        </div>
+
+        <div class="pkg-grid">
+          <div class="card card-accent">
+            <span class="badge badge-accent">Ayrı Kayıt • Spor Salonu</span>
+            <h3 style="margin-top:10px;">Spor Salonu Üyeliği</h3>
+            <div class="pkg-price">Apex Fit / PT</div>
+            <p class="muted" style="font-size:12.5px;">Sadece spor salonu için bağımsız üyelik ve PT seans takibi.</p>
+            <ul class="pkg-list">
+              <li>✓ Sınırsız Technogym Fitness alanı</li>
+              <li>✓ Ayrı Gym bitiş tarihi ve PT seans hakkı</li>
+              <li>✓ QR giriş &amp; Vitamin Bar cari hesabı</li>
+            </ul>
+            <button class="btn btn-primary" style="width:100%;" onclick="selectPackageForBooking('Spor Salonu Üyelik Kaydı')">Spor Salonu Kaydı İste</button>
+          </div>
+
+          <div class="card" style="border-color: rgba(45, 212, 191, 0.38);">
+            <span class="badge badge-teal">Ayrı Kayıt • Spa &amp; Havuz</span>
+            <h3 style="margin-top:10px;">Spa &amp; Havuz Üyeliği</h3>
+            <div class="pkg-price" style="color:var(--teal);">Havuz, Termal &amp; Masaj</div>
+            <p class="muted" style="font-size:12.5px;">Fitness olmadan sadece havuz, sauna, hamam ve masaj paketi.</p>
+            <ul class="pkg-list">
+              <li>✓ Kapalı ısıtmalı havuz + Sauna &amp; Hamam</li>
+              <li>✓ Ayrı Spa bitiş tarihi ve Masaj seans hakkı</li>
+              <li>✓ Terapist &amp; oda randevu önceliği</li>
+            </ul>
+            <button class="btn btn-teal" style="width:100%;" onclick="selectPackageForBooking('Spa & Havuz Üyelik Kaydı')">Spa &amp; Havuz Kaydı İste</button>
+          </div>
+
+          <div class="card">
+            <span class="badge badge-gold">Çift Kayıt • Gym + Spa</span>
+            <h3 style="margin-top:10px;">Kombine (Gym + Spa)</h3>
+            <div class="pkg-price" style="color:var(--gold);">Tam Tesis Erişimi</div>
+            <p class="muted" style="font-size:12.5px;">İki üyelik tek QR kartta ayrı süre ve seanslarla yönetilir.</p>
+            <ul class="pkg-list">
+              <li>✓ Spor Salonu + Havuz + Sauna + Masaj</li>
+              <li>✓ Ayrı uzatılabilen Gym ve Spa tarihleri</li>
+              <li>✓ Ön ödemeli VIP Vitamin Bar cüzdanı</li>
+            </ul>
+            <button class="btn" style="width:100%;" onclick="selectPackageForBooking('Kombine (Gym + Spa) Kaydı')">Kombine Kayıt İste</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Online Randevu & Ön Kayıt Formu -->
+    <section id="web-booking" class="section" style="padding-top:10px;">
+      <div class="container">
+        <div class="two-col">
+          <div class="card card-accent">
+            <div class="eyebrow">Doğrudan CRM Bağlantılı</div>
+            <h2 style="margin-bottom:8px;">Online Randevu &amp; Üyelik Talebi</h2>
+            <p class="muted" style="font-size:13px; margin-bottom:18px;">
+              Randevunuz çakışma kontrolünden geçerek doğrudan <strong>İşletme &amp; CRM</strong> takvimine kaydedilir.
+            </p>
+
+            <form id="web-booking-form" class="form-grid" onsubmit="handleWebBooking(event)">
+              <div class="field">
+                <label for="wb-name">Ad Soyad</label>
+                <input id="wb-name" class="input" required placeholder="Örn: Deniz Aydın" />
+              </div>
+              <div class="field">
+                <label for="wb-phone">Telefon</label>
+                <input id="wb-phone" class="input" required placeholder="05XX XXX XX XX" />
+              </div>
+              <div class="field">
+                <label for="wb-service">Hizmet / Kayıt Türü</label>
+                <select id="wb-service" class="select">
+                  <option value="Bali Masajı (60 dk)">Bali Masajı (60 dk)</option>
+                  <option value="Sporcu Masajı (50 dk)">Sporcu Masajı (50 dk)</option>
+                  <option value="Aromaterapi Masajı (50 dk)">Aromaterapi Masajı (50 dk)</option>
+                  <option value="Özel Yüzme Dersi (45 dk)">Özel Yüzme Dersi (45 dk)</option>
+                  <option value="Spor Salonu Üyelik Kaydı">Spor Salonu Üyelik Kaydı</option>
+                  <option value="Spa & Havuz Üyelik Kaydı">Spa &amp; Havuz Üyelik Kaydı</option>
+                  <option value="Kombine (Gym + Spa) Kaydı">Kombine (Gym + Spa) Kaydı</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="wb-staff">Terapist / Danışman</label>
+                <select id="wb-staff" class="select">
+                  <option value="İlk Müsait">İlk Müsait Uzman</option>
+                  <option value="Selin K.">Selin K. (Kıdemli Spa Terapisti)</option>
+                  <option value="Mert A.">Mert A. (Spor Masörü)</option>
+                  <option value="Emre D.">Emre D. (Head PT)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="wb-date">Tarih</label>
+                <input id="wb-date" type="date" class="input" required />
+              </div>
+              <div class="field">
+                <label for="wb-time">Saat</label>
+                <select id="wb-time" class="select">
+                  <option>10:00</option>
+                  <option>11:30</option>
+                  <option>13:00</option>
+                  <option>14:30</option>
+                  <option>16:00</option>
+                  <option>17:30</option>
+                  <option>19:00</option>
+                  <option>20:30</option>
+                </select>
+              </div>
+              <div class="field full" style="margin-top:6px;">
+                <button type="submit" class="btn btn-primary" style="width:100%;">Randevuyu Oluştur</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card" style="display:flex; flex-direction:column; justify-content:space-between;">
+            <div>
+              <div class="eyebrow">İletişim &amp; Konum</div>
+              <h3 style="margin-bottom:10px;">The Apex Spa &amp; Fitness — Mövenpick Otel</h3>
+              <p class="muted" style="font-size:13.5px; margin-bottom:16px;">
+                Kayapınar / Diyarbakır'da otel konforu, yüksek hijyen ve dijital üyelik altyapısıyla hizmetinizdeyiz.
+              </p>
+              <div style="display:grid; gap:10px; font-size:13px;">
+                <div class="occ-card"><strong>Çalışma Saatleri:</strong> Her gün 07:00 – 23:00</div>
+                <div class="occ-card"><strong>Bölümler:</strong> Spor Salonu • Kapalı Havuz • Sauna &amp; Hamam • Masaj • Vitamin Bar</div>
+                <div class="occ-card"><strong>Adres:</strong> Mövenpick Otel, Kayapınar / Diyarbakır</div>
+              </div>
+            </div>
+            <div style="margin-top:16px;">
+              <button class="btn btn-primary" style="width:100%;" onclick="switchMode('crm')">Resepsiyon / CRM Paneline Geç →</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ========================================================= -->
+  <!-- MOD 2: İŞLETME & MÜŞTERİ TAKİP PANELİ (CRM + BAR POS)     -->
+  <!-- ========================================================= -->
+  <main id="mode-crm" class="crm-shell hidden">
+    <div class="container">
+      <div class="section-header" style="margin-bottom:16px;">
+        <div>
+          <div class="eyebrow">Resepsiyon &amp; Operasyon Merkezi</div>
+          <h2 class="section-title">The Apex — Üyelik, Randevu &amp; Bar Yönetimi</h2>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-primary" onclick="openNewMemberModal()">+ Yeni Üye Kaydı (Gym / Spa)</button>
+          <button class="btn btn-teal" onclick="setCrmTab('pos')">Vitamin Bar / Hesaba Yaz</button>
+        </div>
+      </div>
+
+      <!-- Hızlı Turnike / QR Check-in Çubuğu -->
+      <form class="quick-scanner-bar" onsubmit="handleQuickScanner(event)">
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <span class="badge badge-accent">Turnike / QR</span>
+          <strong style="font-size:13.5px;">Hızlı Alan Girişi:</strong>
+        </div>
+        <div style="display:flex; gap:8px; flex:1; max-width:620px; flex-wrap:wrap;">
+          <input id="quick-scan-input" class="input" style="flex:1; min-width:170px;" placeholder="Üye kodu (APX-1001), isim veya tel..." />
+          <select id="quick-scan-area" class="select" style="width:155px;">
+            <option value="Spor Salonu">Spor Salonu</option>
+            <option value="Spa & Havuz">Spa &amp; Havuz</option>
+          </select>
+          <button type="submit" class="btn btn-primary">Check-in</button>
+          <button type="button" class="btn" onclick="handleQuickScanInspect()">Kartı Aç</button>
+        </div>
+      </form>
+
+      <!-- KPI Özeti -->
+      <div id="crm-kpis" class="kpi-grid"></div>
+
+      <!-- CRM Alt Sekmeler -->
+      <div class="crm-tabs">
+        <button class="crm-tab active" data-crm="members" onclick="setCrmTab('members')">Üyeler (Ayrı Gym &amp; Spa)</button>
+        <button class="crm-tab" data-crm="pos" onclick="setCrmTab('pos')">Vitamin Bar / Kafe (Hesaba Ekle)</button>
+        <button class="crm-tab" data-crm="appointments" onclick="setCrmTab('appointments')">Masaj, Spa &amp; PT Randevuları</button>
+        <button class="crm-tab" data-crm="logs" onclick="setCrmTab('logs')">Analitik, Girişler &amp; Yedek</button>
+      </div>
+
+      <!-- CRM Alt Sekme 1: Üyeler -->
+      <section id="crm-panel-members" class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:14px;">
+          <div style="display:flex; gap:10px; flex-wrap:wrap; flex:1;">
+            <input id="crm-member-search" class="input" style="max-width:250px;" placeholder="Üye adı, telefon veya QR kod..." oninput="renderMembersTable()" />
+            <select id="crm-member-filter" class="select" style="max-width:240px;" onchange="renderMembersTable()">
+              <option value="all">Tüm Üyeler</option>
+              <option value="gym">Spor Salonu Üyeleri</option>
+              <option value="spa">Spa &amp; Havuz Üyeleri</option>
+              <option value="both">Hem Gym Hem Spa Üyeleri</option>
+              <option value="expiring">7 Gün İçinde Bitecekler</option>
+              <option value="hasTab">Açık Bar Borcu Olanlar</option>
+              <option value="frozen">Dondurulmuş Üyeler</option>
+            </select>
+          </div>
+          <span class="muted" style="font-size:12px;">Spor Salonu ve Spa üyelikleri bağımsız takip edilir.</span>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Üye / Kod</th>
+                <th>Spor Salonu (Gym)</th>
+                <th>Spa &amp; Havuz</th>
+                <th>Cüzdan</th>
+                <th>Açık Hesap</th>
+                <th style="text-align:right;">Hızlı İşlemler</th>
+              </tr>
+            </thead>
+            <tbody id="crm-members-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- CRM Alt Sekme 2: Vitamin Bar & Kafe POS -->
+      <section id="crm-panel-pos" class="hidden">
+        <div class="pos-layout">
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; gap:10px; flex-wrap:wrap;">
+              <div>
+                <h3 style="margin-bottom:2px;">Vitamin Bar, Kafe &amp; Ekstralar</h3>
+                <div class="muted" style="font-size:12.5px;">Ürüne tıklayarak adisyona ekleyin</div>
+              </div>
+              <button class="btn btn-sm" onclick="openNewProductModal()">+ Yeni Ürün Ekle</button>
+            </div>
+            <div id="pos-cat-pills" class="pos-cat-pills"></div>
+            <div id="pos-products-grid" class="product-grid"></div>
+          </div>
+
+          <div class="card card-accent">
+            <h3 style="margin-bottom:10px;">Adisyon &amp; Üye Hesabına İşle</h3>
+            <div class="field" style="margin-bottom:10px;">
+              <label for="pos-member-select">Üye Seçin</label>
+              <select id="pos-member-select" class="select" onchange="updatePosMemberInfo()"></select>
+            </div>
+
+            <div id="pos-member-summary" class="occ-card" style="margin-bottom:12px; font-size:12.5px;"></div>
+
+            <div id="pos-cart-list" class="cart-list"></div>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-top:1px solid var(--border); font-size:15px;">
+              <span>Toplam Tutar:</span>
+              <strong id="pos-cart-total" class="tabular" style="color:var(--accent-bright); font-size:21px;">0 TL</strong>
+            </div>
+
+            <div style="display:grid; gap:8px; margin-top:8px;">
+              <button class="btn btn-primary" onclick="submitPosOrder('tab')">Üye Hesabına Yaz (Açık Hesap)</button>
+              <button class="btn btn-teal" onclick="submitPosOrder('wallet')">Ön Ödemeli Cüzdandan Düş</button>
+              <button class="btn" onclick="submitPosOrder('cash')">Nakit / POS ile Anında Ödendi</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:18px;">
+          <h3 style="margin-bottom:12px;">Son Vitamin Bar &amp; Cari Hareketler</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Zaman</th>
+                  <th>Üye</th>
+                  <th>İçerik / Açıklama</th>
+                  <th>Yöntem</th>
+                  <th style="text-align:right;">Tutar</th>
+                </tr>
+              </thead>
+              <tbody id="pos-transactions-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- CRM Alt Sekme 3: Randevular -->
+      <section id="crm-panel-appointments" class="hidden">
+        <div class="two-col">
+          <div class="card">
+            <h3 style="margin-bottom:12px;">Resepsiyondan Hızlı Randevu Ekle</h3>
+            <form class="form-grid" onsubmit="handleCrmAppointment(event)">
+              <div class="field">
+                <label for="ca-member">Kayıtlı Üye (Opsiyonel)</label>
+                <select id="ca-member" class="select" onchange="fillCrmApptFromMember()"></select>
+              </div>
+              <div class="field">
+                <label for="ca-name">Müşteri Adı</label>
+                <input id="ca-name" class="input" required placeholder="Ad Soyad" />
+              </div>
+              <div class="field">
+                <label for="ca-phone">Telefon</label>
+                <input id="ca-phone" class="input" required placeholder="05XX..." />
+              </div>
+              <div class="field">
+                <label for="ca-service">Hizmet</label>
+                <select id="ca-service" class="select">
+                  <option>Bali Masajı (60 dk)</option>
+                  <option>Sporcu Masajı (50 dk)</option>
+                  <option>Aromaterapi Masajı (50 dk)</option>
+                  <option>Derin Doku Masajı (60 dk)</option>
+                  <option>Özel Yüzme Dersi (45 dk)</option>
+                  <option>PT Ölçüm &amp; Program</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="ca-staff">Terapist / Eğitmen</label>
+                <select id="ca-staff" class="select">
+                  <option>Selin K.</option>
+                  <option>Mert A.</option>
+                  <option>Emre D.</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="ca-room">Oda / Alan</label>
+                <select id="ca-room" class="select">
+                  <option>Spa Oda 1</option>
+                  <option>Spa Oda 2</option>
+                  <option>Spa Oda 3 (VIP)</option>
+                  <option>Kapalı Havuz Kulvar 1</option>
+                  <option>Fitness Stüdyo</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="ca-date">Tarih</label>
+                <input id="ca-date" type="date" class="input" required />
+              </div>
+              <div class="field">
+                <label for="ca-time">Saat</label>
+                <select id="ca-time" class="select">
+                  <option>10:00</option>
+                  <option>11:30</option>
+                  <option>13:00</option>
+                  <option>15:00</option>
+                  <option>16:30</option>
+                  <option>18:00</option>
+                  <option>19:30</option>
+                </select>
+              </div>
+              <div class="field full">
+                <button type="submit" class="btn btn-primary" style="width:100%;">Randevuyu Kaydet (Çakışma Kontrollü)</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
+              <h3>Gelen &amp; Planlı Randevular</h3>
+              <select id="crm-appt-filter" class="select" style="max-width:170px;" onchange="renderAppointmentsView()">
+                <option value="all">Tüm Durumlar</option>
+                <option value="Bekliyor">Bekleyenler</option>
+                <option value="Onaylı">Onaylılar</option>
+                <option value="Tamamlandı">Tamamlananlar</option>
+              </select>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Tarih / Saat</th>
+                    <th>Müşteri</th>
+                    <th>Hizmet &amp; Oda</th>
+                    <th>Durum</th>
+                    <th style="text-align:right;">İşlem</th>
+                  </tr>
+                </thead>
+                <tbody id="crm-appts-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CRM Alt Sekme 4: Analitik, Girişler & Yedekleme -->
+      <section id="crm-panel-logs" class="hidden">
+        <div class="two-col" style="margin-bottom:18px;">
+          <div class="card card-accent">
+            <h3 style="margin-bottom:12px;">Vitamin Bar Gelir Dağılımı</h3>
+            <div id="crm-analytics-bars"></div>
+          </div>
+          <div class="card">
+            <h3 style="margin-bottom:12px;">Gym / Spa Üyelik Dağılımı</h3>
+            <div id="crm-package-bars"></div>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <h3 style="margin-bottom:12px;">Son Turnike &amp; Alan Girişleri</h3>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Saat</th>
+                    <th>Üye</th>
+                    <th>Giriş Alanı</th>
+                  </tr>
+                </thead>
+                <tbody id="crm-checkins-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3 style="margin-bottom:10px;">Veri Yedekleme &amp; Sıfırlama</h3>
+            <p class="muted" style="font-size:13px; margin-bottom:16px;">
+              Tüm üye, randevu ve bar cari hesap verilerini JSON dosyası olarak indirip başka bir cihaza aktarabilirsiniz.
+            </p>
+            <div style="display:grid; gap:10px;">
+              <button class="btn btn-primary" onclick="downloadBackupJSON()">JSON Yedek İndir</button>
+              <label class="btn" style="cursor:pointer;">
+                JSON Yedekten Geri Yükle
+                <input type="file" accept=".json" class="hidden" onchange="uploadBackupJSON(event)" />
+              </label>
+              <button class="btn btn-danger" onclick="resetDemoState()">Örnek Verilere Sıfırla</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- ========================================================= -->
+  <!-- MOD 3: ÜYE MOBİL QR & HESAP PORTALI                       -->
+  <!-- ========================================================= -->
+  <main id="mode-member" class="crm-shell hidden">
+    <div class="container">
+      <div class="section-header" style="margin-bottom:18px;">
+        <div>
+          <div class="eyebrow">Dijital Üye Kartı</div>
+          <h2 class="section-title">Üyelik Haklarım, QR Kodum &amp; Bar Hesabım</h2>
+        </div>
+        <div style="min-width:260px;">
+          <select id="portal-member-select" class="select" onchange="renderMemberPortal()"></select>
+        </div>
+      </div>
+
+      <div class="member-portal-grid">
+        <!-- Dijital Kulüp Kartı -->
+        <div class="member-pass">
+          <div class="pass-header">
+            <div style="display:flex; align-items:center; gap:10px;">
+              <div class="pass-logo">
+                <img src="assets/images/apex-logo.jpg" alt="The Apex Logo" />
+              </div>
+              <div>
+                <div style="font-size:11px; color:#7dd3fc; letter-spacing:0.1em; font-weight:700;">THE APEX • SPA &amp; FITNESS</div>
+                <strong id="mp-name" style="font-size:17px;">-</strong>
+              </div>
+            </div>
+            <span id="mp-pkg-badge" class="badge badge-accent">-</span>
+          </div>
+
+          <div style="text-align:center; background:rgba(255,255,255,0.04); border:1px solid rgba(148,163,184,0.2); border-radius:16px; padding:14px;">
+            <div id="mp-qr" class="qr-box"></div>
+            <div id="mp-code" style="font-family:monospace; font-weight:700; color:#7dd3fc; letter-spacing:0.12em;">APX-1001</div>
+            <div style="font-size:11.5px; color:#94a3b8; margin-top:4px;">Spor Salonu, Spa ve Vitamin Bar için okutun</div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px;">
+            <div class="pass-stat">
+              <div style="font-size:11px; color:#94a3b8;">Spor Salonu (Gym)</div>
+              <strong id="mp-gym" class="tabular" style="font-size:14.5px;">-</strong>
+            </div>
+            <div class="pass-stat">
+              <div style="font-size:11px; color:#94a3b8;">Spa &amp; Havuz</div>
+              <strong id="mp-spa" class="tabular" style="font-size:14.5px;">-</strong>
+            </div>
+            <div class="pass-stat">
+              <div style="font-size:11px; color:#94a3b8;">Cüzdan Bakiyesi</div>
+              <strong id="mp-wallet" class="tabular" style="font-size:17px; color:#2dd4bf;">-</strong>
+            </div>
+            <div class="pass-stat">
+              <div style="font-size:11px; color:#94a3b8;">Açık Bar Hesabı</div>
+              <strong id="mp-tab" class="tabular" style="font-size:17px; color:#fbbf24;">-</strong>
+            </div>
+          </div>
+
+          <button class="btn btn-primary" style="width:100%; margin-top:14px;" onclick="switchMode('web'); location.hash='#web-booking';">
+            Yeni Masaj / PT Randevusu Al
+          </button>
+        </div>
+
+        <!-- Sağ Panel: Üye Harcama & Randevu Detayları -->
+        <div style="display:grid; gap:18px;">
+          <div class="card">
+            <h3 style="margin-bottom:10px;">Vitamin Bar &amp; Ekstra Harcama Geçmişim</h3>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Tarih</th>
+                    <th>Ürünler / Açıklama</th>
+                    <th>Ödeme Şekli</th>
+                    <th style="text-align:right;">Tutar</th>
+                  </tr>
+                </thead>
+                <tbody id="mp-tx-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3 style="margin-bottom:10px;">Yaklaşan &amp; Geçmiş Randevularım</h3>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Tarih / Saat</th>
+                    <th>Hizmet</th>
+                    <th>Terapist / Oda</th>
+                    <th>Durum</th>
+                  </tr>
+                </thead>
+                <tbody id="mp-appt-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="container" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+      <div style="display:flex; align-items:center; gap:10px;">
+        <div class="brand-logo-wrap" style="width:32px; height:32px; border-radius:8px;">
+          <img src="assets/images/apex-logo.jpg" alt="The Apex Logo" />
+        </div>
+        <span>© 2026 The Apex Spa &amp; Fitness • Mövenpick Otel, Kayapınar / Diyarbakır</span>
+      </div>
+      <span>Spor Salonu &amp; Spa Ayrı Üyelik + Vitamin Bar Cari Hesap</span>
+    </div>
+  </footer>
+
+  <!-- Modal Alanı -->
+  <div id="modal-backdrop" class="modal-backdrop hidden" onclick="closeModal(event)">
+    <div id="modal-body" class="modal" onclick="event.stopPropagation()"></div>
+  </div>
+
+  <!-- Toast Bildirimi -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="store.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
