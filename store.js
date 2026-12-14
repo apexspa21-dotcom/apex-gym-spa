@@ -73,6 +73,19 @@
     return String(str || "").toLocaleLowerCase("tr-TR").trim();
   }
 
+  function normalizeUsername(raw) {
+    return String(raw || "")
+      .trim()
+      .toLocaleLowerCase("tr-TR")
+      .replace(/ğ/g, "g")
+      .replace(/ü/g, "u")
+      .replace(/ş/g, "s")
+      .replace(/ı/g, "i")
+      .replace(/ö/g, "o")
+      .replace(/ç/g, "c")
+      .replace(/[^a-z0-9._-]/g, "");
+  }
+
   function digitsOnly(str) {
     return String(str || "").replace(/\D/g, "");
   }
@@ -676,12 +689,12 @@
       if (typeof callback === "function") syncListeners.push(callback);
     },
     authenticateStaff(username, password) {
-      const u = String(username || "").trim().toLowerCase();
+      const u = normalizeUsername(username);
       const p = String(password || "").trim();
       if (!u || !p) {
         return { ok: false, message: "Kullanıcı adı ve şifre gereklidir." };
       }
-      const match = state.staff.find((s) => s.username === u && s.password === p);
+      const match = state.staff.find((s) => normalizeUsername(s.username) === u && s.password === p);
       if (!match) {
         return { ok: false, message: "Yetkili kullanıcı adı veya şifre hatalı." };
       }
@@ -707,10 +720,7 @@
 
     addStaff(payload) {
       const displayName = String(payload.displayName || "").trim();
-      const username = String(payload.username || "")
-        .trim()
-        .toLowerCase()
-        .replace(/[^a-z0-9._-]/g, "");
+      const username = normalizeUsername(payload.username);
       const password = String(payload.password || "").trim();
       const phone = String(payload.phone || "").trim();
       const validRoles = ["admin", "reception", "bar"];
@@ -750,10 +760,7 @@
       if (!target) return { ok: false, message: "Personel bulunamadı." };
 
       const displayName = String(patch.displayName || "").trim();
-      const username = String(patch.username || "")
-        .trim()
-        .toLowerCase()
-        .replace(/[^a-z0-9._-]/g, "");
+      const username = normalizeUsername(patch.username);
       const phone = String(patch.phone || "").trim();
       const newPassword = String(patch.password || "").trim();
       const validRoles = ["admin", "reception", "bar"];

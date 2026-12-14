@@ -630,7 +630,7 @@
     openModal(`
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; gap:10px;">
         <div style="display:flex; align-items:center; gap:10px;">
-          <img src="assets/icons/icon-192.png" alt="The Apex" class="pwa-banner-icon" />
+          <img src="assets/icons/icon-192.png?v=2" alt="The Apex" class="pwa-banner-icon" />
           <div>
             <div class="eyebrow" style="margin-bottom:2px;">PWA Mobil Uygulama</div>
             <h3>The Apex'i Cihaza Yükle</h3>

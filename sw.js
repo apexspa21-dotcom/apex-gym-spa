@@ -1,4 +1,4 @@
-const CACHE_VERSION = "the-apex-pwa-v4";
+const CACHE_VERSION = "the-apex-pwa-v5";
 const PRECACHE_ASSETS = [
   "./",
   "./index.html",
@@ -7,10 +7,10 @@ const PRECACHE_ASSETS = [
   "./qr.js",
   "./app.js",
   "./manifest.webmanifest",
-  "./assets/icons/icon-192.png",
-  "./assets/icons/icon-512.png",
-  "./assets/icons/icon-maskable-512.png",
-  "./assets/icons/apple-touch-icon.png",
+  "./assets/icons/icon-192.png?v=2",
+  "./assets/icons/icon-512.png?v=2",
+  "./assets/icons/icon-maskable-512.png?v=2",
+  "./assets/icons/apple-touch-icon.png?v=2",
   "./assets/images/apex-logo.jpg",
   "./assets/images/cardio-treadmills.jpg",
   "./assets/images/gym-panorama-lane.jpg",

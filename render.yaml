@@ -19,6 +19,12 @@ services:
       - path: /manifest.webmanifest
         name: Cache-Control
         value: no-cache
+      - path: /admin-manifest.webmanifest
+        name: Content-Type
+        value: application/manifest+json; charset=utf-8
+      - path: /admin-manifest.webmanifest
+        name: Cache-Control
+        value: no-cache
       - path: /admin.html
         name: X-Robots-Tag
         value: noindex, nofollow

@@ -1372,7 +1372,10 @@
         </div>
         <div class="field">
           <label>Giriş Şifresi (En az 4 karakter)</label>
-          <input id="ns-password" type="password" class="input" required minlength="4" placeholder="••••••••" autocomplete="new-password" />
+          <div style="display:flex; gap:6px;">
+            <input id="ns-password" type="password" class="input" required minlength="4" placeholder="••••••••" autocomplete="new-password" />
+            <button type="button" class="btn btn-sm" onclick="toggleInputVisibility('ns-password', this)" title="Şifreyi Göster / Gizle">👁️</button>
+          </div>
         </div>
         <div class="field full">
           <label>Yetki Rolü</label>
@@ -1446,7 +1449,10 @@
         </div>
         <div class="field full">
           <label>Yeni Şifre (Değiştirmek istemiyorsanız boş bırakın)</label>
-          <input id="es-password" type="password" class="input" minlength="4" placeholder="Yeni şifre belirle..." autocomplete="new-password" />
+          <div style="display:flex; gap:6px;">
+            <input id="es-password" type="password" class="input" minlength="4" placeholder="Yeni şifre belirle..." autocomplete="new-password" />
+            <button type="button" class="btn btn-sm" onclick="toggleInputVisibility('es-password', this)" title="Şifreyi Göster / Gizle">👁️</button>
+          </div>
         </div>
         <div class="field full" style="margin-top:6px;">
           <button type="submit" class="btn btn-primary" style="width:100%;">Değişiklikleri Kaydet</button>
@@ -1455,10 +1461,19 @@
     `);
   };
 
+  window.toggleInputVisibility = function (inputId, btn) {
+    const inp = document.getElementById(inputId);
+    if (!inp) return;
+    const isPw = inp.type === "password";
+    inp.type = isPw ? "text" : "password";
+    if (btn) btn.textContent = isPw ? "🙈" : "👁️";
+  };
+
   window.submitEditStaff = function (e, staffId) {
     e.preventDefault();
     if (!isAdminRole()) return;
     const me = getStaffSession();
+    const newPw = document.getElementById("es-password").value.trim();
     const res = ApexStore.updateStaff(
       staffId,
       {
@@ -1466,7 +1481,7 @@
         phone: document.getElementById("es-phone").value,
         username: document.getElementById("es-username").value,
         role: document.getElementById("es-role").value,
-        password: document.getElementById("es-password").value
+        password: newPw
       },
       me && me.id
     );
@@ -1484,7 +1499,11 @@
       document.getElementById("staff-name-label").textContent = res.staff.displayName;
     }
     closeModal();
-    showToast(`${res.staff.displayName} bilgileri güncellendi.`);
+    showToast(
+      newPw
+        ? `${res.staff.displayName} bilgileri ve YENİ ŞİFRESİ kaydedildi!`
+        : `${res.staff.displayName} bilgileri güncellendi.`
+    );
     renderStaffView();
   };
 
@@ -1525,6 +1544,147 @@
   };
 
   /* =========================================================
+     YETKİLİ PANELİ PWA (AYRI UYGULAMA YÜKLEME)
+     ========================================================= */
+  let adminDeferredPrompt = null;
+  let adminSwReady = false;
+
+  function isAdminStandalone() {
+    return (
+      (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+      window.navigator.standalone === true
+    );
+  }
+
+  function isIosDevice() {
+    const ua = navigator.userAgent || "";
+    return /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  }
+
+  function isAndroidDevice() {
+    return /Android/i.test(navigator.userAgent || "");
+  }
+
+  function updateAdminPwaUI() {
+    const btn = document.getElementById("admin-pwa-install-btn");
+    if (!btn) return;
+    btn.classList.toggle("hidden", isAdminStandalone());
+    btn.textContent = adminDeferredPrompt ? "📲 CRM'yi Şimdi Yükle" : "📲 Paneli Yükle";
+  }
+
+  function openAdminPwaGuideModal() {
+    const ios = isIosDevice();
+    const android = isAndroidDevice();
+    const isHttp = location.protocol === "http:" || location.protocol === "https:";
+    const isSecure = window.isSecureContext;
+
+    const guideSteps = ios
+      ? `
+        <div class="eyebrow" style="margin-top:4px;">iPhone / iPad (Safari) Yetkili Paneli Kurulumu</div>
+        <div class="pwa-steps-list">
+          <div class="pwa-step-box"><span class="flow-num">1</span><span>Safari alt çubuğundaki <strong>Paylaş (↑)</strong> butonuna dokunun.</span></div>
+          <div class="pwa-step-box"><span class="flow-num">2</span><span><strong>"Ana Ekrana Ekle"</strong> seçeneğine dokunun (ad: <strong>The Apex CRM</strong>).</span></div>
+          <div class="pwa-step-box"><span class="flow-num">3</span><span>Sağ üstten <strong>"Ekle"</strong> butonuna basın — ana ekrandan doğrudan Yetkili Giriş ekranı açılır.</span></div>
+        </div>
+      `
+      : android
+      ? `
+        <div class="eyebrow" style="margin-top:4px;">Android (Chrome / Tablet) Yetkili Paneli Kurulumu</div>
+        <div class="pwa-steps-list">
+          <div class="pwa-step-box"><span class="flow-num">1</span><span>Tarayıcının sağ üstündeki <strong>⋮ (Üç Nokta)</strong> menüsüne dokunun.</span></div>
+          <div class="pwa-step-box"><span class="flow-num">2</span><span><strong>"Uygulamayı yükle"</strong> veya <strong>"Ana ekrana ekle"</strong> seçeneğine dokunun.</span></div>
+          <div class="pwa-step-box"><span class="flow-num">3</span><span><strong>The Apex CRM</strong> müşteri uygulamasından ayrı bir ikon olarak cihazınıza eklenir.</span></div>
+        </div>
+      `
+      : `
+        <div class="eyebrow" style="margin-top:4px;">Resepsiyon Bilgisayarı, Tablet &amp; Telefon Kurulumu</div>
+        <div class="pwa-steps-list">
+          <div class="pwa-step-box"><span class="flow-num">1</span><span><strong>Bilgisayar (Chrome / Edge):</strong> Adres çubuğunun sağındaki <strong>Uygulamayı Yükle (⊕)</strong> ikonuna tıklayın — masaüstüne ayrı <strong>The Apex CRM</strong> kısayolu eklenir.</span></div>
+          <div class="pwa-step-box"><span class="flow-num">2</span><span><strong>Android:</strong> <strong>⋮ Menü → Uygulamayı yükle</strong> ile resepsiyon tabletine/telefonuna ekleyin.</span></div>
+          <div class="pwa-step-box"><span class="flow-num">3</span><span><strong>iPhone / iPad (Safari):</strong> <strong>Paylaş (↑) → Ana Ekrana Ekle → Ekle</strong> adımlarını izleyin.</span></div>
+        </div>
+      `;
+
+    openModal(`
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; gap:10px;">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <img src="assets/icons/icon-192.png?v=2" alt="The Apex CRM" class="pwa-banner-icon" />
+          <div>
+            <div class="eyebrow" style="margin-bottom:2px;">Ayrı Yetkili PWA Uygulaması</div>
+            <h3>The Apex CRM'yi Yükle</h3>
+          </div>
+        </div>
+        <button class="btn btn-sm" onclick="closeModal()">Kapat</button>
+      </div>
+      <p class="muted" style="font-size:13px; margin:0 0 12px;">
+        Müşteri uygulamasından tamamen bağımsız olarak yalnızca <strong>Yetkili &amp; Resepsiyon Panelini</strong> resepsiyon bilgisayarına, tablete veya telefonunuza uygulama olarak yükleyebilirsiniz.
+      </p>
+      ${guideSteps}
+      <div class="pwa-status-pills">
+        <span class="badge ${adminSwReady ? "badge-success" : "badge-warning"}">${adminSwReady ? "✓ Yetkili PWA Hazır" : "ℹ HTTPS / Localhost gerekir"}</span>
+        <span class="badge ${isHttp && isSecure ? "badge-teal" : "badge-warning"}">${isHttp && isSecure ? "✓ Güvenli Bağlantı (HTTPS)" : "ℹ Canlıda HTTPS ile otomatik açılır"}</span>
+      </div>
+    `);
+  }
+
+  window.handleAdminPwaInstallClick = async function () {
+    if (isAdminStandalone()) {
+      showToast("The Apex CRM uygulaması bu cihazda zaten yüklü!");
+      return;
+    }
+    if (adminDeferredPrompt) {
+      try {
+        adminDeferredPrompt.prompt();
+        const choice = await adminDeferredPrompt.userChoice;
+        if (choice && choice.outcome === "accepted") {
+          showToast("The Apex CRM cihazınıza yükleniyor...");
+        } else {
+          showToast("Yükleme iptal edildi.");
+        }
+      } catch (err) {
+        openAdminPwaGuideModal();
+      } finally {
+        adminDeferredPrompt = null;
+        updateAdminPwaUI();
+      }
+      return;
+    }
+    openAdminPwaGuideModal();
+  };
+
+  function initAdminPwa() {
+    window.addEventListener("beforeinstallprompt", function (e) {
+      e.preventDefault();
+      adminDeferredPrompt = e;
+      updateAdminPwaUI();
+    });
+
+    window.addEventListener("appinstalled", function () {
+      adminDeferredPrompt = null;
+      updateAdminPwaUI();
+      showToast("The Apex CRM cihazınıza başarıyla yüklendi!");
+    });
+
+    if (
+      "serviceWorker" in navigator &&
+      (location.protocol === "https:" ||
+        location.hostname === "localhost" ||
+        location.hostname === "127.0.0.1")
+    ) {
+      navigator.serviceWorker
+        .register("./sw.js")
+        .then(function () {
+          adminSwReady = true;
+        })
+        .catch(function () {
+          adminSwReady = false;
+        });
+    }
+
+    updateAdminPwaUI();
+  }
+
+  /* =========================================================
      BAŞLATMA & CANLI SEKMELER ARASI SENKRON
      ========================================================= */
   ApexStore.onSync(function () {
@@ -1534,6 +1694,7 @@
 
   document.addEventListener("DOMContentLoaded", function () {
     ApexUI.initTheme();
+    initAdminPwa();
     renderAuthGate();
   });
 })();
