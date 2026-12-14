@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#090d13" />
+  <title>The Apex — Yetkili &amp; Resepsiyon Paneli (CRM)</title>
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Üst Navigasyon (Yetkili Paneli) -->
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand" onclick="window.scrollTo({top:0, behavior:'smooth'})">
+        <div class="brand-logo-wrap">
+          <img src="assets/images/apex-logo.jpg" alt="The Apex Logo" />
+        </div>
+        <div>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span class="brand-title">THE APEX • YETKİLİ PANELİ</span>
+            <span class="badge badge-gold">CRM &amp; POS</span>
+          </div>
+          <div class="brand-sub">Resepsiyon, Turnike &amp; İşletme Yönetimi</div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div id="staff-topbar-info" class="hidden" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <span id="staff-role-badge" class="badge badge-accent">-</span>
+          <span id="staff-name-label" style="font-size:13px; font-weight:600;">-</span>
+          <button class="btn btn-sm btn-danger" onclick="logoutStaff()">Çıkış Yap</button>
+        </div>
+        <a href="index.html" target="_blank" rel="noopener" class="btn btn-sm">Müşteri Sitesi ↗</a>
+        <button id="theme-toggle-btn" class="theme-toggle" title="Koyu Slate / Açık Mermer Teması" aria-label="Tema Değiştir" onclick="toggleTheme()">☀️</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========================================================= -->
+  <!-- PERSONEL / YÖNETİCİ GİRİŞ EKRANI                          -->
+  <!-- ========================================================= -->
+  <main id="staff-login-view" class="crm-shell">
+    <div class="container">
+      <div class="staff-login-shell">
+        <div class="card card-accent">
+          <div class="eyebrow">Yetkili Erişimi • Korumalı Alan</div>
+          <h2 style="margin-bottom:8px;">Personel &amp; Yönetici Girişi</h2>
+          <p class="muted" style="font-size:13px; margin-bottom:18px;">
+            Bu ekran yalnızca <strong>The Apex Spa &amp; Fitness</strong> resepsiyon ve yönetim personeli içindir. Müşteriler bu paneli göremez.
+          </p>
+
+          <form id="staff-login-form" class="form-grid" onsubmit="handleStaffLogin(event)">
+            <div class="field full">
+              <label for="sl-username">Kullanıcı Adı</label>
+              <input id="sl-username" class="input" required placeholder="admin veya resepsiyon" autocomplete="username" />
+            </div>
+            <div class="field full">
+              <label for="sl-password">Şifre</label>
+              <input id="sl-password" type="password" class="input" required placeholder="••••••••" autocomplete="current-password" />
+            </div>
+            <div class="field full" style="margin-top:6px;">
+              <button type="submit" class="btn btn-primary" style="width:100%;">Yetkili Paneline Giriş Yap</button>
+            </div>
+          </form>
+
+          <div class="staff-demo-box">
+            <div class="eyebrow" style="margin-bottom:8px;">Test Hesapları (Rol Ayrımı)</div>
+            <div style="display:grid; gap:8px;">
+              <button type="button" class="demo-login-item" onclick="quickStaffLogin('admin', 'apex2026')">
+                <div>
+                  <strong>👑 Salon Yöneticisi</strong>
+                  <div class="muted" style="font-size:11.5px;">Kullanıcı: <code>admin</code> • Şifre: <code>apex2026</code> • Tam Yetki</div>
+                </div>
+                <span class="btn btn-sm btn-primary">Giriş</span>
+              </button>
+              <button type="button" class="demo-login-item" onclick="quickStaffLogin('resepsiyon', '1234')">
+                <div>
+                  <strong>🖥️ Resepsiyon Görevlisi</strong>
+                  <div class="muted" style="font-size:11.5px;">Kullanıcı: <code>resepsiyon</code> • Şifre: <code>1234</code> • Operasyonel Yetki</div>
+                </div>
+                <span class="btn btn-sm btn-teal">Giriş</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ========================================================= -->
+  <!-- İŞLETME & MÜŞTERİ TAKİP PANELİ (CRM + BAR POS + TURNİKE)  -->
+  <!-- ========================================================= -->
+  <main id="staff-dashboard-view" class="crm-shell hidden">
+    <div class="container">
+      <div class="section-header" style="margin-bottom:16px;">
+        <div>
+          <div class="eyebrow">Resepsiyon &amp; Operasyon Merkezi</div>
+          <h2 class="section-title">The Apex — Üyelik, Randevu &amp; Bar Yönetimi</h2>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-primary" onclick="openNewMemberModal()">+ Yeni Üye Kaydı (Gym / Spa)</button>
+          <button class="btn btn-teal" onclick="setCrmTab('pos')">Vitamin Bar / Hesaba Yaz</button>
+        </div>
+      </div>
+
+      <!-- Hızlı Turnike / QR Check-in Çubuğu -->
+      <form class="quick-scanner-bar" onsubmit="handleQuickScanner(event)">
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <span class="badge badge-accent">Turnike / QR</span>
+          <strong style="font-size:13.5px;">Resepsiyon Check-in &amp; Kapı QR'ları:</strong>
+        </div>
+        <div style="display:flex; gap:8px; flex:1; max-width:740px; flex-wrap:wrap;">
+          <input id="quick-scan-input" class="input" style="flex:1; min-width:170px;" placeholder="Üye kodu (APX-1001), QR, isim veya tel..." />
+          <select id="quick-scan-area" class="select" style="width:155px;">
+            <option value="Spor Salonu">Spor Salonu</option>
+            <option value="Spa & Havuz">Spa &amp; Havuz</option>
+          </select>
+          <button type="submit" class="btn btn-primary">Check-in</button>
+          <button type="button" class="btn" onclick="handleQuickScanInspect()">Kartı Aç</button>
+          <button type="button" class="btn btn-teal" onclick="openGateQrModal()">Kapı Giriş QR'ları</button>
+        </div>
+      </form>
+
+      <!-- Canlı Turnike / QR Karşılama Ekranı (Müşteri Telefonundan Okutulunca Anında Güncellenir) -->
+      <div id="crm-gate-welcome" class="hidden" style="margin-bottom:18px;"></div>
+
+      <!-- KPI Özeti -->
+      <div id="crm-kpis" class="kpi-grid"></div>
+
+      <!-- CRM Alt Sekmeler -->
+      <div class="crm-tabs">
+        <button class="crm-tab active" data-crm="members" onclick="setCrmTab('members')">Üyeler (Ayrı Gym &amp; Spa)</button>
+        <button class="crm-tab" data-crm="pos" onclick="setCrmTab('pos')">Vitamin Bar / Kafe (Hesaba Ekle)</button>
+        <button class="crm-tab" data-crm="appointments" onclick="setCrmTab('appointments')">Masaj, Spa &amp; PT Randevuları</button>
+        <button class="crm-tab" data-crm="logs" onclick="setCrmTab('logs')">Analitik, Girişler &amp; Yedek</button>
+      </div>
+
+      <!-- CRM Alt Sekme 1: Üyeler -->
+      <section id="crm-panel-members" class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:14px;">
+          <div style="display:flex; gap:10px; flex-wrap:wrap; flex:1;">
+            <input id="crm-member-search" class="input" style="max-width:250px;" placeholder="Üye adı, telefon veya QR kod..." oninput="renderMembersTable()" />
+            <select id="crm-member-filter" class="select" style="max-width:240px;" onchange="renderMembersTable()">
+              <option value="all">Tüm Üyeler</option>
+              <option value="gym">Spor Salonu Üyeleri</option>
+              <option value="spa">Spa &amp; Havuz Üyeleri</option>
+              <option value="both">Hem Gym Hem Spa Üyeleri</option>
+              <option value="expiring">7 Gün İçinde Bitecekler</option>
+              <option value="hasTab">Açık Bar Borcu Olanlar</option>
+              <option value="frozen">Dondurulmuş Üyeler</option>
+            </select>
+          </div>
+          <span class="muted" style="font-size:12px;">Spor Salonu ve Spa üyelikleri bağımsız takip edilir.</span>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Üye / Kod</th>
+                <th>Spor Salonu (Gym)</th>
+                <th>Spa &amp; Havuz</th>
+                <th>Cüzdan</th>
+                <th>Açık Borç</th>
+                <th style="text-align:right;">Hızlı İşlemler</th>
+              </tr>
+            </thead>
+            <tbody id="crm-members-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- CRM Alt Sekme 2: Vitamin Bar & Kafe POS -->
+      <section id="crm-panel-pos" class="hidden">
+        <div class="pos-layout">
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; gap:10px; flex-wrap:wrap;">
+              <div>
+                <h3 style="margin-bottom:2px;">Vitamin Bar, Kafe &amp; Ekstralar</h3>
+                <div class="muted" style="font-size:12.5px;">Ürüne tıklayarak adisyona ekleyin • Fiyat düzenlemek için kalem simgesine basın</div>
+              </div>
+              <button class="btn btn-sm" onclick="openNewProductModal()">+ Yeni Ürün Ekle</button>
+            </div>
+            <div id="pos-cat-pills" class="pos-cat-pills"></div>
+            <div id="pos-products-grid" class="product-grid"></div>
+          </div>
+
+          <div class="card card-accent">
+            <h3 style="margin-bottom:10px;">Adisyon &amp; Üye Hesabına İşle</h3>
+
+            <form class="field" style="margin-bottom:10px;" onsubmit="handlePosMemberQuickFind(event)">
+              <label for="pos-member-scan">Üye QR / Kod ile Hızlı Seç</label>
+              <div style="display:flex; gap:6px;">
+                <input id="pos-member-scan" class="input" placeholder="APX-1002 veya üye adı..." />
+                <button type="submit" class="btn btn-sm">Bul</button>
+              </div>
+            </form>
+
+            <div class="field" style="margin-bottom:10px;">
+              <label for="pos-member-select">Seçili Üye</label>
+              <select id="pos-member-select" class="select" onchange="updatePosMemberInfo()"></select>
+            </div>
+
+            <div id="pos-member-summary" class="occ-card" style="margin-bottom:12px; font-size:12.5px;"></div>
+
+            <div id="pos-cart-list" class="cart-list"></div>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-top:1px solid var(--border); font-size:15px;">
+              <span>Toplam Tutar:</span>
+              <strong id="pos-cart-total" class="tabular" style="color:var(--accent-bright); font-size:21px;">0 TL</strong>
+            </div>
+
+            <div style="display:grid; gap:8px; margin-top:8px;">
+              <button class="btn btn-primary" onclick="submitPosOrder('tab')">Üye Hesabına Yaz (Açık Hesap)</button>
+              <button class="btn btn-teal" onclick="submitPosOrder('wallet')">Ön Ödemeli Cüzdandan Düş</button>
+              <button class="btn" onclick="submitPosOrder('cash')">Nakit / POS ile Anında Ödendi</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:18px;">
+          <h3 style="margin-bottom:12px;">Son Vitamin Bar &amp; Cari Hareketler</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Zaman</th>
+                  <th>Üye</th>
+                  <th>İçerik / Açıklama</th>
+                  <th>Yöntem</th>
+                  <th style="text-align:right;">Tutar</th>
+                </tr>
+              </thead>
+              <tbody id="pos-transactions-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- CRM Alt Sekme 3: Randevular -->
+      <section id="crm-panel-appointments" class="hidden">
+        <div class="two-col">
+          <div class="card">
+            <h3 style="margin-bottom:12px;">Resepsiyondan Hızlı Randevu Ekle</h3>
+            <form class="form-grid" onsubmit="handleCrmAppointment(event)">
+              <div class="field">
+                <label for="ca-member">Kayıtlı Üye (Opsiyonel)</label>
+                <select id="ca-member" class="select" onchange="fillCrmApptFromMember()"></select>
+              </div>
+              <div class="field">
+                <label for="ca-name">Müşteri Adı</label>
+                <input id="ca-name" class="input" required placeholder="Ad Soyad" />
+              </div>
+              <div class="field">
+                <label for="ca-phone">Telefon</label>
+                <input id="ca-phone" class="input" required placeholder="05XX..." />
+              </div>
+              <div class="field">
+                <label for="ca-service">Hizmet</label>
+                <select id="ca-service" class="select">
+                  <option>Bali Masajı (60 dk)</option>
+                  <option>Sporcu Masajı (50 dk)</option>
+                  <option>Aromaterapi Masajı (50 dk)</option>
+                  <option>Derin Doku Masajı (60 dk)</option>
+                  <option>Özel Yüzme Dersi (45 dk)</option>
+                  <option>PT Ölçüm &amp; Program</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="ca-staff">Terapist / Eğitmen</label>
+                <select id="ca-staff" class="select">
+                  <option>Selin K.</option>
+                  <option>Mert A.</option>
+                  <option>Emre D.</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="ca-room">Oda / Alan</label>
+                <select id="ca-room" class="select">
+                  <option>Spa Oda 1</option>
+                  <option>Spa Oda 2</option>
+                  <option>Spa Oda 3 (VIP)</option>
+                  <option>Açık Havuz Kulvar 1</option>
+                  <option>Fitness Stüdyo</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="ca-date">Tarih</label>
+                <input id="ca-date" type="date" class="input" required />
+              </div>
+              <div class="field">
+                <label for="ca-time">Saat</label>
+                <select id="ca-time" class="select">
+                  <option>10:00</option>
+                  <option>11:30</option>
+                  <option>13:00</option>
+                  <option>14:30</option>
+                  <option>16:00</option>
+                  <option>17:30</option>
+                  <option>19:00</option>
+                  <option>20:30</option>
+                </select>
+              </div>
+              <div class="field full">
+                <button type="submit" class="btn btn-primary" style="width:100%;">Randevuyu Kaydet (Çakışma Kontrollü)</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
+              <h3>Gelen &amp; Planlı Randevular</h3>
+              <select id="crm-appt-filter" class="select" style="max-width:170px;" onchange="renderAppointmentsView()">
+                <option value="all">Tüm Durumlar</option>
+                <option value="Bekliyor">Bekleyenler</option>
+                <option value="Onaylı">Onaylılar</option>
+                <option value="Tamamlandı">Tamamlananlar</option>
+                <option value="İptal">İptal Edilenler</option>
+              </select>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Tarih / Saat</th>
+                    <th>Müşteri</th>
+                    <th>Hizmet &amp; Oda</th>
+                    <th>Durum</th>
+                    <th style="text-align:right;">İşlem</th>
+                  </tr>
+                </thead>
+                <tbody id="crm-appts-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CRM Alt Sekme 4: Analitik, Girişler & Yedekleme -->
+      <section id="crm-panel-logs" class="hidden">
+        <div class="two-col" style="margin-bottom:18px;">
+          <div class="card card-accent">
+            <h3 style="margin-bottom:12px;">Vitamin Bar Gelir Dağılımı</h3>
+            <div id="crm-analytics-bars"></div>
+          </div>
+          <div class="card">
+            <h3 style="margin-bottom:12px;">Gym / Spa Üyelik Dağılımı</h3>
+            <div id="crm-package-bars"></div>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <h3 style="margin-bottom:12px;">Son Turnike &amp; QR Girişleri</h3>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Tarih / Saat</th>
+                    <th>Üye</th>
+                    <th>Giriş Alanı</th>
+                    <th>Yöntem</th>
+                  </tr>
+                </thead>
+                <tbody id="crm-checkins-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3 style="margin-bottom:10px;">Veri Yedekleme &amp; Sistem Yönetimi</h3>
+            <p class="muted" style="font-size:13px; margin-bottom:16px;">
+              Tüm üye, randevu ve bar cari hesap verilerini JSON dosyası olarak indirebilirsiniz. Geri yükleme ve sıfırlama yalnızca <strong>Yönetici</strong> rolüne açıktır.
+            </p>
+            <div style="display:grid; gap:10px;">
+              <button class="btn btn-primary" onclick="downloadBackupJSON()">JSON Yedek İndir</button>
+              <div id="admin-only-backup-controls" style="display:grid; gap:10px;">
+                <label class="btn" style="cursor:pointer;">
+                  JSON Yedekten Geri Yükle (Yönetici)
+                  <input type="file" accept=".json" class="hidden" onchange="uploadBackupJSON(event)" />
+                </label>
+                <button class="btn btn-danger" onclick="resetDemoState()">Örnek Verilere Sıfırla (Yönetici)</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="container" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+      <span>© 2026 The Apex Spa &amp; Fitness — Yetkili Yönetim Paneli</span>
+      <span>Müşterilerden ayrı korumalı personel arayüzü</span>
+    </div>
+  </footer>
+
+  <!-- Modal Alanı -->
+  <div id="modal-backdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" onclick="closeModal(event)">
+    <div id="modal-body" class="modal" onclick="event.stopPropagation()"></div>
+  </div>
+
+  <!-- Toast Bildirimi -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="store.js"></script>
+  <script src="qr.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>

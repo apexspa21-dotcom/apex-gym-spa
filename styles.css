@@ -921,6 +921,341 @@ tr:hover td {
   padding: 11px 12px;
 }
 
+/* Member Login & Demo Picker */
+.login-flow-steps {
+  display: grid;
+  gap: 8px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.flow-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.flow-num {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-bright);
+  border: 1px solid var(--border-accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11.5px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.demo-login-list {
+  display: grid;
+  gap: 10px;
+}
+
+.demo-login-item {
+  width: 100%;
+  text-align: left;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  transition: all 0.16s ease;
+}
+
+.demo-login-item:hover {
+  border-color: var(--accent);
+  background: var(--bg-hover);
+  transform: translateY(-1px);
+}
+
+/* Gate QR Scan Card & Camera */
+.gate-scan-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.gate-scan-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.camera-panel {
+  margin-top: 16px;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-accent);
+  display: grid;
+  grid-template-columns: 280px 1fr;
+  gap: 16px;
+  align-items: center;
+}
+
+.camera-viewport-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #06090e;
+  border: 1px solid var(--border);
+}
+
+.camera-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.camera-frame-guide {
+  position: absolute;
+  inset: 16%;
+  border: 2px dashed rgba(125, 211, 252, 0.85);
+  border-radius: 12px;
+  box-shadow: 0 0 0 999px rgba(6, 9, 14, 0.42);
+  pointer-events: none;
+}
+
+.camera-controls {
+  display: grid;
+  gap: 10px;
+}
+
+.manual-qr-form {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.manual-qr-form .input {
+  flex: 1;
+  min-width: 200px;
+}
+
+/* Gate Welcome / Denial Screen */
+.gate-welcome {
+  border-radius: 16px;
+  padding: 18px 20px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  animation: gateFadeIn 0.24s ease;
+}
+
+.gate-welcome.approved {
+  border-color: rgba(34, 197, 94, 0.48);
+  background: linear-gradient(135deg, rgba(34, 197, 94, 0.12) 0%, var(--bg-card) 68%);
+}
+
+.gate-welcome.denied {
+  border-color: rgba(239, 68, 68, 0.5);
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.12) 0%, var(--bg-card) 68%);
+}
+
+@keyframes gateFadeIn {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.gate-welcome-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.gate-welcome-title {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  margin-top: 4px;
+}
+
+.gate-welcome-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+
+.gate-metric {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+
+.gate-metric-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.gate-metric-val {
+  font-size: 17px;
+  font-weight: 800;
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.gate-metric-sub {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.gate-alert {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.gate-alert.warn {
+  background: var(--warning-soft);
+  color: var(--warning);
+  border: 1px solid rgba(245, 158, 11, 0.34);
+}
+
+.gate-alert.info {
+  background: var(--accent-soft);
+  color: var(--accent-bright);
+  border: 1px solid var(--border-accent);
+}
+
+/* Gate QR Posters Modal */
+.gate-poster-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 14px 0;
+}
+
+.gate-poster {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-accent);
+  border-radius: 16px;
+  padding: 18px;
+  text-align: center;
+}
+
+.gate-poster-code {
+  font-family: monospace;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--accent-bright);
+  margin-top: 8px;
+}
+
+/* PWA Install UI */
+.pwa-install-btn {
+  white-space: nowrap;
+}
+
+.pwa-install-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  background: linear-gradient(95deg, rgba(45, 212, 191, 0.1) 0%, rgba(72, 169, 230, 0.08) 50%, var(--bg-card) 100%);
+  border: 1px solid rgba(45, 212, 191, 0.36);
+  border-radius: var(--radius);
+  padding: 14px 18px;
+}
+
+.pwa-banner-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+  border: 1px solid var(--border-accent);
+  flex-shrink: 0;
+}
+
+.pwa-steps-list {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0;
+}
+
+.pwa-step-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 13px;
+}
+
+.pwa-status-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* Staff / Admin Portal Helpers */
+.staff-login-shell {
+  max-width: 500px;
+  margin: 24px auto 40px;
+}
+
+.staff-demo-box {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.staff-demo-box code {
+  background: var(--accent-soft);
+  color: var(--accent-bright);
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 11.5px;
+}
+
+.product-edit-btn {
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  border-radius: 6px;
+  padding: 2px 6px;
+  font-size: 11px;
+  cursor: pointer;
+  line-height: 1.2;
+}
+
+.product-edit-btn:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
 /* Analytics mini bars */
 .bar-row {
   display: grid;
@@ -980,10 +1315,12 @@ tr:hover td {
   .hero-grid,
   .two-col,
   .pos-layout,
-  .member-portal-grid {
+  .member-portal-grid,
+  .camera-panel {
     grid-template-columns: 1fr;
   }
-  .kpi-grid {
+  .kpi-grid,
+  .gate-welcome-grid {
     grid-template-columns: repeat(2, 1fr);
   }
   .services-grid,
@@ -1006,7 +1343,9 @@ tr:hover td {
   .bento-gallery,
   .product-grid,
   .form-grid,
-  .kpi-grid {
+  .kpi-grid,
+  .gate-welcome-grid,
+  .gate-poster-grid {
     grid-template-columns: 1fr;
   }
   .gallery-card.bento-wide {
@@ -1014,5 +1353,30 @@ tr:hover td {
   }
   .hero-showcase-img {
     height: 340px;
+  }
+}
+
+@media print {
+  .topbar,
+  main,
+  .footer,
+  .toast {
+    display: none !important;
+  }
+  .modal-backdrop {
+    position: static;
+    background: #ffffff;
+    padding: 0;
+  }
+  .modal {
+    max-width: 100%;
+    max-height: none;
+    box-shadow: none;
+    border: none;
+    color: #000000;
+    background: #ffffff;
+  }
+  .no-print {
+    display: none !important;
   }
 }
