@@ -1,14 +1,10 @@
 services:
   - type: web
-    name: the-apex-gym-spa
+    name: the-apex-gym1
     runtime: static
     buildCommand: ""
     staticPublishPath: .
     pullRequestPreviewsEnabled: false
-    routes:
-      - type: rewrite
-        source: /admin
-        destination: /admin.html
     headers:
       - path: /sw.js
         name: Cache-Control
@@ -19,21 +15,6 @@ services:
       - path: /manifest.webmanifest
         name: Cache-Control
         value: no-cache
-      - path: /admin-manifest.webmanifest
-        name: Content-Type
-        value: application/manifest+json; charset=utf-8
-      - path: /admin-manifest.webmanifest
-        name: Cache-Control
-        value: no-cache
-      - path: /admin.html
-        name: X-Robots-Tag
-        value: noindex, nofollow
-      - path: /admin.html
-        name: Cache-Control
-        value: no-cache
-      - path: /admin
-        name: X-Robots-Tag
-        value: noindex, nofollow
       - path: /assets/*
         name: Cache-Control
         value: public, max-age=2592000

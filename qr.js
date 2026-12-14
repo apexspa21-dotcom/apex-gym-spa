@@ -18,8 +18,7 @@
     const el = document.getElementById("toast");
     if (!el) return;
     el.textContent = msg;
-    el.style.borderColor = isError ? "var(--danger)" : "var(--accent)";
-    el.classList.remove("hidden");
+    el.className = "toast " + (isError ? "toast-error" : "toast-ok");
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => el.classList.add("hidden"), 3800);
   }
@@ -45,9 +44,9 @@
     const btn = document.getElementById("theme-toggle-btn");
     if (btn) btn.textContent = theme === "light" ? "🌙" : "☀️";
     const metaTheme = document.querySelector('meta[name="theme-color"]');
-    if (metaTheme) metaTheme.setAttribute("content", theme === "light" ? "#f4f7fa" : "#090d13");
+    if (metaTheme) metaTheme.setAttribute("content", theme === "light" ? "#f4f7fb" : "#06090f");
     try {
-      localStorage.setItem("apex_theme", theme);
+      localStorage.setItem("apex_gym1_theme", theme);
     } catch (e) {}
   }
 
@@ -59,9 +58,17 @@
   function initTheme() {
     let savedTheme = "dark";
     try {
-      savedTheme = localStorage.getItem("apex_theme") || "dark";
+      savedTheme = localStorage.getItem("apex_gym1_theme") || "dark";
     } catch (e) {}
     applyTheme(savedTheme);
+  }
+
+  function toggleInputVisibility(inputId, btn) {
+    const inp = document.getElementById(inputId);
+    if (!inp) return;
+    const isPw = inp.type === "password";
+    inp.type = isPw ? "text" : "password";
+    if (btn) btn.textContent = isPw ? "🙈" : "👁️";
   }
 
   function methodLabel(method) {
@@ -110,7 +117,7 @@
   }
 
   /* =========================================================
-     GERÇEK ISO/IEC 18004 QR KOD ÜRETİCİ (VERSİYON 1-3, EC-L)
+     ISO/IEC 18004 REAL QR CODE GENERATOR (VERSION 1-3, EC-L)
      ========================================================= */
   const GF_EXP = new Uint8Array(512);
   const GF_LOG = new Uint8Array(256);
@@ -305,15 +312,9 @@
         [8, 0], [8, 1], [8, 2], [8, 3], [8, 4], [8, 5], [8, 7], [8, 8],
         [7, 8], [5, 8], [4, 8], [3, 8], [2, 8], [1, 8], [0, 8]
       ];
-      for (let i = 0; i < 15; i++) {
-        mat[c1[i][0]][c1[i][1]] = (f >>> (14 - i)) & 1;
-      }
-      for (let i = 0; i < 7; i++) {
-        mat[size - 1 - i][8] = (f >>> (14 - i)) & 1;
-      }
-      for (let i = 0; i < 8; i++) {
-        mat[8][size - 8 + i] = (f >>> (7 - i)) & 1;
-      }
+      for (let i = 0; i < 15; i++) mat[c1[i][0]][c1[i][1]] = (f >>> (14 - i)) & 1;
+      for (let i = 0; i < 7; i++) mat[size - 1 - i][8] = (f >>> (14 - i)) & 1;
+      for (let i = 0; i < 8; i++) mat[8][size - 8 + i] = (f >>> (7 - i)) & 1;
       mat[size - 8][8] = 1;
     }
 
@@ -323,10 +324,7 @@
         let run = 1;
         for (let c = 1; c < size; c++) {
           if (mat[r][c] === mat[r][c - 1]) run++;
-          else {
-            if (run >= 5) penalty += 3 + (run - 5);
-            run = 1;
-          }
+          else { if (run >= 5) penalty += 3 + (run - 5); run = 1; }
         }
         if (run >= 5) penalty += 3 + (run - 5);
       }
@@ -334,10 +332,7 @@
         let run = 1;
         for (let r = 1; r < size; r++) {
           if (mat[r][c] === mat[r - 1][c]) run++;
-          else {
-            if (run >= 5) penalty += 3 + (run - 5);
-            run = 1;
-          }
+          else { if (run >= 5) penalty += 3 + (run - 5); run = 1; }
         }
         if (run >= 5) penalty += 3 + (run - 5);
       }
@@ -362,10 +357,7 @@
       );
       applyFormat(mat, mask);
       const sc = scoreMatrix(mat);
-      if (sc < bestScore) {
-        bestScore = sc;
-        bestMat = mat;
-      }
+      if (sc < bestScore) { bestScore = sc; bestMat = mat; }
     }
     return bestMat;
   }
@@ -380,100 +372,101 @@
     for (let r = 0; r < n; r++) {
       for (let c = 0; c < n; c++) {
         if (mat[r][c]) {
-          rects += `<rect x="${c + quiet}" y="${r + quiet}" width="1" height="1" fill="#090d13"/>`;
+          rects += `<rect x="${c + quiet}" y="${r + quiet}" width="1" height="1" fill="#06090f"/>`;
         }
       }
     }
     return `<svg width="${sizeAttr}" height="${sizeAttr}" viewBox="0 0 ${total} ${total}" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="QR Kod: ${esc(text)}">${rects}</svg>`;
   }
 
+  /* =========================================================
+     GİRİŞ / ÇIKIŞ TURNİKE KARŞILAMA KARTI
+     ========================================================= */
   function renderGateWelcomeHTML(evt, options) {
     if (!evt) return "";
     const isCrm = Boolean(options && options.isCrm);
-    const statusCls = evt.ok ? "approved" : "denied";
-    const statusBadgeHtml = evt.ok
-      ? '<span class="badge badge-success">✓ Giriş Onaylandı</span>'
-      : '<span class="badge badge-danger">✕ Giriş Reddedildi</span>';
+    const isCheckout = evt.eventType === "checkout";
+    const statusCls = !evt.ok ? "denied" : isCheckout ? "checkout" : "approved";
 
-    const titleText = evt.ok
-      ? `Hoş Geldiniz, ${esc(evt.memberName)}!`
-      : `Giriş Onaylanmadı — ${esc(evt.memberName)}`;
+    const statusBadgeHtml = !evt.ok
+      ? '<span class="badge badge-danger">✕ Giriş Reddedildi</span>'
+      : isCheckout
+      ? '<span class="badge badge-teal">↗ Çıkış Yapıldı</span>'
+      : '<span class="badge badge-success">✓ Giriş Onaylandı</span>';
 
-    const subText = evt.ok
-      ? `${esc(evt.area)} girişiniz kaydedildi • ${esc(evt.memberCode)} • ${esc(evt.dateTR || "")} ${esc(evt.time)}`
-      : `${esc(evt.message)} • ${esc(evt.memberCode)} • ${esc(evt.time)}`;
+    const titleText = !evt.ok
+      ? `Giriş Onaylanmadı — ${esc(evt.memberName)}`
+      : isCheckout
+      ? `İyi Günler, ${esc(evt.memberName)}!`
+      : `Hoş Geldiniz, ${esc(evt.memberName)}!`;
 
-    let remainingVal = "Kayıt Yok";
-    let remainingColor = "var(--danger)";
-    let remainingSub = `${esc(evt.area)} paketi yok`;
-    if (evt.track && evt.track.active) {
+    const subText = !evt.ok
+      ? `${esc(evt.message)} • ${esc(evt.memberCode)} • ${esc(evt.time)}`
+      : isCheckout
+      ? `${esc(evt.area)} çıkışınız kaydedildi • Kalış: ${esc(ApexStore.formatDurationTR(evt.durationMin))} • ${esc(evt.time)}`
+      : `${esc(evt.area)} girişiniz onaylandı • ${esc(evt.memberCode)} • ${esc(evt.dateTR || "")} ${esc(evt.time)}`;
+
+    let metric1Label = "Kalan Süre";
+    let metric1Val = "Kayıt Yok";
+    let metric1Color = "var(--danger)";
+    let metric1Sub = `${esc(evt.area)} paketi yok`;
+
+    if (isCheckout) {
+      metric1Label = "Salonda Kalış Süresi";
+      metric1Val = ApexStore.formatDurationTR(evt.durationMin);
+      metric1Color = "var(--accent-bright)";
+      metric1Sub =
+        evt.track && evt.track.active && evt.track.daysLeft >= 0
+          ? `Kalan: ${evt.track.daysLeft} gün • ${esc(evt.track.plan)}`
+          : esc(evt.area);
+    } else if (evt.track && evt.track.active) {
       if (evt.track.frozen) {
-        remainingVal = "Donduruldu";
-        remainingColor = "var(--teal)";
-        remainingSub = `${esc(evt.track.plan)} • Üyelik dondurulmuş`;
+        metric1Val = "Donduruldu";
+        metric1Color = "var(--teal)";
+        metric1Sub = `${esc(evt.track.plan)} • Üyelik dondurulmuş`;
       } else if (evt.track.daysLeft < 0) {
-        remainingVal = "Süresi Doldu";
-        remainingColor = "var(--danger)";
-        remainingSub = `${Math.abs(evt.track.daysLeft)} gün önce doldu • ${esc(evt.track.plan)}`;
+        metric1Val = "Süresi Doldu";
+        metric1Color = "var(--danger)";
+        metric1Sub = `${Math.abs(evt.track.daysLeft)} gün önce doldu • ${esc(evt.track.plan)}`;
       } else if (evt.track.daysLeft === 0) {
-        remainingVal = "Bugün Son Gün";
-        remainingColor = "var(--warning)";
-        remainingSub = `${esc(evt.track.plan)} • ${evt.track.sessionsLeft} ${evt.track.sessionLabel}`;
+        metric1Val = "Bugün Son Gün";
+        metric1Color = "var(--warning)";
+        metric1Sub = `${esc(evt.track.plan)} • ${evt.track.sessionsLeft} ${evt.track.sessionLabel}`;
       } else {
-        remainingVal = `${evt.track.daysLeft} gün kaldı`;
-        remainingColor = evt.track.daysLeft <= 7 ? "var(--warning)" : "var(--success)";
-        remainingSub = `${esc(evt.track.plan)} • ${evt.track.sessionsLeft} ${evt.track.sessionLabel}`;
+        metric1Val = `${evt.track.daysLeft} gün kaldı`;
+        metric1Color = evt.track.daysLeft <= 7 ? "var(--warning)" : "var(--success)";
+        metric1Sub = `${esc(evt.track.plan)} • ${evt.track.sessionsLeft} ${evt.track.sessionLabel}`;
       }
     } else if (evt.otherTrack && evt.otherTrack.active) {
-      remainingSub = `Aktif diğer paket: ${esc(evt.otherTrack.areaName)} (${evt.otherTrack.daysLeft >= 0 ? evt.otherTrack.daysLeft + "g" : "Doldu"})`;
+      metric1Sub = `Aktif diğer paket: ${esc(evt.otherTrack.areaName)} (${evt.otherTrack.daysLeft >= 0 ? evt.otherTrack.daysLeft + "g" : "Doldu"})`;
     }
 
     const endDateVal = evt.track && evt.track.active ? evt.track.endDateTR : "—";
     const endDateSub =
-      evt.track && evt.track.active
-        ? `${evt.area} kayıt bitiş tarihi`
-        : "Bu alan için kayıt yok";
+      evt.track && evt.track.active ? `${evt.area} kayıt bitiş tarihi` : "Bu alan için kayıt yok";
 
     const debtColor = evt.tabBalance > 0 ? "var(--warning)" : "var(--success)";
     const debtSub =
-      evt.tabBalance > 0
-        ? `Açık bar borcu (Limit: ${formatTL(evt.creditLimit)})`
-        : "Açık borç bulunmuyor";
+      evt.tabBalance > 0 ? `Açık bar borcu (Limit: ${formatTL(evt.creditLimit)})` : "Açık borç bulunmuyor";
 
     const alerts = [];
     if (evt.tabBalance > 0) {
       alerts.push(`
         <div class="gate-alert warn">
-          <span>⚠️ İçerideki açık bar borcu: <strong>${formatTL(evt.tabBalance)}</strong></span>
+          <span>⚠️ ${isCheckout ? "Çıkış öncesi açık bar borcunuz:" : "İçerideki açık bar borcu:"} <strong>${formatTL(evt.tabBalance)}</strong></span>
           ${
             isCrm
               ? `<button type="button" class="btn btn-sm btn-primary" onclick="quickGateSettleTab('${esc(evt.memberId)}')">Borcu Tahsil Et</button>`
-              : `<span style="font-size:11.5px;">Resepsiyondan veya Vitamin Bar'dan kapatabilirsiniz.</span>`
+              : `<span style="font-size:11.5px;">Resepsiyon veya Vitamin Bar'dan kapatabilirsiniz.</span>`
           }
         </div>
       `);
     }
-    if (evt.expiringSoon) {
+    if (!isCheckout && evt.expiringSoon) {
       alerts.push(`
         <div class="gate-alert info">
           <span>ℹ️ ${esc(evt.area)} üyeliğinizin bitmesine <strong>${evt.track.daysLeft} gün</strong> kaldı (Bitiş: ${esc(evt.track.endDateTR)}).</span>
-          ${
-            isCrm
-              ? `<button type="button" class="btn btn-sm" onclick="openMemberModal('${esc(evt.memberId)}')">Üyeliği Uzat</button>`
-              : ""
-          }
-        </div>
-      `);
-    }
-    if (evt.ok && evt.otherTrack && evt.otherTrack.active) {
-      const oDays = evt.otherTrack.frozen
-        ? "Donduruldu"
-        : evt.otherTrack.daysLeft >= 0
-        ? `${evt.otherTrack.daysLeft} gün kaldı`
-        : "Süresi doldu";
-      alerts.push(`
-        <div style="margin-top:10px; font-size:12px;" class="muted">
-          Diğer Üyelik — <strong>${esc(evt.otherTrack.areaName)}:</strong> ${esc(oDays)} (Bitiş: ${esc(evt.otherTrack.endDateTR)} • ${evt.otherTrack.sessionsLeft} ${evt.otherTrack.sessionLabel})
+          ${isCrm ? `<button type="button" class="btn btn-sm" onclick="openMemberModal('${esc(evt.memberId)}')">Üyeliği Uzat</button>` : ""}
         </div>
       `);
     }
@@ -485,7 +478,7 @@
           <button type="button" class="btn btn-sm" onclick="dismissCrmGateWelcome()">Kapat</button>
         </div>
       `
-      : `<span class="badge badge-accent">${esc(evt.source || "Mobil Giriş QR")}</span>`;
+      : `<span class="badge badge-accent">${esc(evt.source || "Mobil QR")}</span>`;
 
     return `
       <div class="gate-welcome ${statusCls}">
@@ -504,9 +497,9 @@
 
         <div class="gate-welcome-grid">
           <div class="gate-metric">
-            <div class="gate-metric-label">Kalan Süre</div>
-            <div class="gate-metric-val" style="color:${remainingColor};">${esc(remainingVal)}</div>
-            <div class="gate-metric-sub">${remainingSub}</div>
+            <div class="gate-metric-label">${esc(metric1Label)}</div>
+            <div class="gate-metric-val" style="color:${metric1Color};">${esc(metric1Val)}</div>
+            <div class="gate-metric-sub">${metric1Sub}</div>
           </div>
           <div class="gate-metric">
             <div class="gate-metric-label">Kayıt Bitiş Tarihi</div>
@@ -536,6 +529,7 @@
 
   global.toggleTheme = toggleTheme;
   global.closeModal = closeModal;
+  global.toggleInputVisibility = toggleInputVisibility;
 
   global.ApexUI = {
     esc,
@@ -546,6 +540,7 @@
     applyTheme,
     toggleTheme,
     initTheme,
+    toggleInputVisibility,
     methodLabel,
     statusBadge,
     formatDaysLabel,

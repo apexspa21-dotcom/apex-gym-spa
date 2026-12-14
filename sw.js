@@ -1,4 +1,4 @@
-const CACHE_VERSION = "the-apex-pwa-v5";
+const CACHE_VERSION = "the-apex-gym1-pwa-v1";
 const PRECACHE_ASSETS = [
   "./",
   "./index.html",
@@ -22,79 +22,56 @@ const PRECACHE_ASSETS = [
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches
-      .open(CACHE_VERSION)
-      .then((cache) => cache.addAll(PRECACHE_ASSETS))
-      .then(() => self.skipWaiting())
+    caches.open(CACHE_VERSION).then((cache) => cache.addAll(PRECACHE_ASSETS)).then(() => self.skipWaiting())
   );
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches
-      .keys()
-      .then((keys) =>
-        Promise.all(
-          keys
-            .filter((key) => key !== CACHE_VERSION)
-            .map((key) => caches.delete(key))
-        )
-      )
-      .then(() => self.clients.claim())
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE_VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim())
   );
 });
 
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
-
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Never serve cached admin panel from customer PWA service worker
-  if (url.pathname.endsWith("admin.html") || url.pathname.endsWith("admin.js")) {
-    return;
-  }
-
-  // Network-first for HTML, JS, CSS, and manifest so updates arrive immediately while still working offline
-  const isAppShell =
+  const isShell =
     req.mode === "navigate" ||
     url.pathname.endsWith(".html") ||
     url.pathname.endsWith(".js") ||
     url.pathname.endsWith(".css") ||
     url.pathname.endsWith(".webmanifest");
 
-  if (isAppShell) {
+  if (isShell) {
     event.respondWith(
       fetch(req)
         .then((res) => {
           if (res && res.ok) {
             const clone = res.clone();
-            caches.open(CACHE_VERSION).then((cache) => cache.put(req, clone));
+            caches.open(CACHE_VERSION).then((c) => c.put(req, clone));
           }
           return res;
         })
-        .catch(() =>
-          caches.match(req).then((cached) => cached || caches.match("./index.html"))
-        )
+        .catch(() => caches.match(req).then((c) => c || caches.match("./index.html")))
     );
     return;
   }
 
-  // Cache-first with background refresh for images & icons
   event.respondWith(
     caches.match(req).then((cached) => {
-      const networkFetch = fetch(req)
+      const net = fetch(req)
         .then((res) => {
           if (res && res.ok) {
             const clone = res.clone();
-            caches.open(CACHE_VERSION).then((cache) => cache.put(req, clone));
+            caches.open(CACHE_VERSION).then((c) => c.put(req, clone));
           }
           return res;
         })
         .catch(() => cached);
-
-      return cached || networkFetch;
+      return cached || net;
     })
   );
 });

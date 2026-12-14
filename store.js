@@ -1,6 +1,5 @@
 (function (global) {
-  const STORAGE_KEY = "apex_gym_spa_store_v2";
-  const LEGACY_KEY = "apex_gym_spa_store_v1";
+  const STORAGE_KEY = "apex_gym1_store_v1";
 
   function toLocalISO(dateObj) {
     const y = dateObj.getFullYear();
@@ -51,6 +50,15 @@
     const parts = iso.split("-");
     if (parts.length !== 3) return iso;
     return `${parts[2]}.${parts[1]}.${parts[0]}`;
+  }
+
+  function formatDurationTR(mins) {
+    const m = Math.max(1, Math.round(Number(mins) || 0));
+    const h = Math.floor(m / 60);
+    const rem = m % 60;
+    if (h > 0 && rem > 0) return `${h} sa ${rem} dk`;
+    if (h > 0) return `${h} sa`;
+    return `${rem} dk`;
   }
 
   function formatLastCheckIn(member) {
@@ -147,25 +155,11 @@
     ];
   }
 
-  function normalizeStaff(s) {
-    const validRoles = ["admin", "reception", "bar"];
-    const role = validRoles.includes(s && s.role) ? s.role : "reception";
-    return {
-      id: String((s && s.id) || uid("st")),
-      username: String((s && s.username) || "").trim().toLowerCase(),
-      password: String((s && s.password) || "1234"),
-      displayName: String((s && s.displayName) || "Personel").trim(),
-      phone: String((s && s.phone) || "").trim(),
-      role,
-      active: s && typeof s.active === "boolean" ? s.active : true,
-      lastLogin: String((s && s.lastLogin) || "Henüz giriş yok"),
-      createdAt: String((s && s.createdAt) || formatDateTR(todayISO()))
-    };
-  }
-
   function createSeedState() {
     const today = todayISO();
     const yesterday = yesterdayISO();
+    const nowMs = Date.now();
+
     return {
       members: [
         {
@@ -179,18 +173,22 @@
             plan: "Apex Fit + PT",
             endDate: addDaysISO(42),
             ptSessions: 3,
-            frozen: false
+            frozen: false,
+            frozenAt: null
           },
           spa: {
             active: true,
             plan: "Spa + Masaj VIP",
             endDate: addDaysISO(28),
             massageSessions: 2,
-            frozen: false
+            frozen: false,
+            frozenAt: null
           },
           walletBalance: 1250,
           tabBalance: 0,
           creditLimit: 2000,
+          insideArea: "Spor Salonu",
+          checkedInAt: nowMs - 42 * 60 * 1000,
           lastCheckIn: "Bugün 09:40 (Spor Salonu)",
           lastCheckInDate: today,
           lastCheckInTime: "09:40",
@@ -207,21 +205,25 @@
             plan: "Yok",
             endDate: null,
             ptSessions: 0,
-            frozen: false
+            frozen: false,
+            frozenAt: null
           },
           spa: {
             active: true,
             plan: "Havuz & Termal + Masaj",
             endDate: addDaysISO(5),
             massageSessions: 2,
-            frozen: false
+            frozen: false,
+            frozenAt: null
           },
           walletBalance: 180,
           tabBalance: 265,
           creditLimit: 1500,
-          lastCheckIn: "Bugün 11:15 (Spa & Havuz)",
+          insideArea: "Spa & Havuz",
+          checkedInAt: nowMs - 28 * 60 * 1000,
+          lastCheckIn: "Bugün 14:15 (Spa & Havuz)",
           lastCheckInDate: today,
-          lastCheckInTime: "11:15",
+          lastCheckInTime: "14:15",
           lastCheckInArea: "Spa & Havuz"
         },
         {
@@ -235,18 +237,22 @@
             plan: "Apex Fit (Standart)",
             endDate: addDaysISO(27),
             ptSessions: 1,
-            frozen: false
+            frozen: false,
+            frozenAt: null
           },
           spa: {
             active: true,
             plan: "Spa + Masaj Paketi",
             endDate: addDaysISO(19),
             massageSessions: 4,
-            frozen: false
+            frozen: false,
+            frozenAt: null
           },
           walletBalance: 0,
           tabBalance: 415,
           creditLimit: 1500,
+          insideArea: null,
+          checkedInAt: null,
           lastCheckIn: "Bugün 13:20 (Spor Salonu)",
           lastCheckInDate: today,
           lastCheckInTime: "13:20",
@@ -263,18 +269,22 @@
             plan: "Apex Fit (Standart)",
             endDate: addDaysISO(3),
             ptSessions: 0,
-            frozen: false
+            frozen: false,
+            frozenAt: null
           },
           spa: {
             active: false,
             plan: "Yok",
             endDate: null,
             massageSessions: 0,
-            frozen: false
+            frozen: false,
+            frozenAt: null
           },
           walletBalance: 450,
           tabBalance: 0,
           creditLimit: 1000,
+          insideArea: null,
+          checkedInAt: null,
           lastCheckIn: "Dün 19:05 (Spor Salonu)",
           lastCheckInDate: yesterday,
           lastCheckInTime: "19:05",
@@ -291,18 +301,22 @@
             plan: "Yok",
             endDate: null,
             ptSessions: 0,
-            frozen: false
+            frozen: false,
+            frozenAt: null
           },
           spa: {
             active: true,
             plan: "Havuz & Termal (Sauna/Hamam)",
             endDate: addDaysISO(68),
             massageSessions: 1,
-            frozen: false
+            frozen: false,
+            frozenAt: null
           },
           walletBalance: 900,
           tabBalance: 140,
           creditLimit: 1500,
+          insideArea: null,
+          checkedInAt: null,
           lastCheckIn: "Dün 17:45 (Spa & Havuz)",
           lastCheckInDate: yesterday,
           lastCheckInTime: "17:45",
@@ -325,7 +339,7 @@
           id: "t1",
           memberId: "m2",
           memberName: "Elif Yılmaz",
-          time: formatDateTR(today) + " 11:45",
+          time: formatDateTR(today) + " 14:40",
           itemsSummary: "Yeşil Detoks Smoothie (x1), Iced Latte (x1)",
           amount: 265,
           method: "tab"
@@ -421,7 +435,10 @@
           area: "Spor Salonu",
           date: today,
           time: "09:40",
-          source: "Mobil QR Okutma"
+          checkOutTime: null,
+          durationMin: null,
+          status: "İçeride",
+          source: "Mobil Giriş QR"
         },
         {
           id: "c2",
@@ -430,8 +447,11 @@
           memberName: "Elif Yılmaz",
           area: "Spa & Havuz",
           date: today,
-          time: "11:15",
-          source: "Mobil QR Okutma"
+          time: "14:15",
+          checkOutTime: null,
+          durationMin: null,
+          status: "İçeride",
+          source: "Mobil Giriş QR"
         },
         {
           id: "c3",
@@ -441,12 +461,31 @@
           area: "Spor Salonu",
           date: today,
           time: "13:20",
+          checkOutTime: "14:35",
+          durationMin: 75,
+          status: "Çıkış Yapıldı",
           source: "Resepsiyon Turnike"
         }
       ],
-      dailyCheckInBase: 42,
+      dailyCheckInBase: 36,
       lastGateEvent: null,
       staff: createDefaultStaff()
+    };
+  }
+
+  function normalizeStaff(s) {
+    const validRoles = ["admin", "reception", "bar"];
+    const role = validRoles.includes(s && s.role) ? s.role : "reception";
+    return {
+      id: String((s && s.id) || uid("st")),
+      username: normalizeUsername(s && s.username),
+      password: String((s && s.password) || "1234"),
+      displayName: String((s && s.displayName) || "Personel").trim(),
+      phone: String((s && s.phone) || "").trim(),
+      role,
+      active: s && typeof s.active === "boolean" ? s.active : true,
+      lastLogin: String((s && s.lastLogin) || "Henüz giriş yok"),
+      createdAt: String((s && s.createdAt) || formatDateTR(todayISO()))
     };
   }
 
@@ -454,44 +493,9 @@
     const safeId = String((m && m.id) || uid("m"));
     const safePhone = String((m && m.phone) || "").trim();
     const safePin = String((m && m.pin) || defaultPinForPhone(safePhone)).trim();
+    const g = (m && m.gym) || {};
+    const sp = (m && m.spa) || {};
 
-    if (m && m.gym && m.spa) {
-      return {
-        id: safeId,
-        code: String(m.code || "APX-1000").trim(),
-        name: String(m.name || "İsimsiz Üye").trim(),
-        phone: safePhone,
-        pin: safePin,
-        gym: {
-          active: Boolean(m.gym.active),
-          plan: m.gym.active ? String(m.gym.plan || "Apex Fit (Standart)") : "Yok",
-          endDate: m.gym.active ? m.gym.endDate || todayISO() : null,
-          ptSessions: Math.max(0, Number(m.gym.ptSessions) || 0),
-          frozen: Boolean(m.gym.frozen),
-          frozenAt: m.gym.frozen ? m.gym.frozenAt || todayISO() : null
-        },
-        spa: {
-          active: Boolean(m.spa.active),
-          plan: m.spa.active ? String(m.spa.plan || "Havuz & Termal") : "Yok",
-          endDate: m.spa.active ? m.spa.endDate || todayISO() : null,
-          massageSessions: Math.max(0, Number(m.spa.massageSessions) || 0),
-          frozen: Boolean(m.spa.frozen),
-          frozenAt: m.spa.frozen ? m.spa.frozenAt || todayISO() : null
-        },
-        walletBalance: Math.max(0, roundMoney(m.walletBalance)),
-        tabBalance: Math.max(0, roundMoney(m.tabBalance)),
-        creditLimit: Math.max(0, roundMoney(m.creditLimit != null ? m.creditLimit : 1500)),
-        lastCheckIn: m.lastCheckIn || "Henüz giriş yok",
-        lastCheckInDate: m.lastCheckInDate || null,
-        lastCheckInTime: m.lastCheckInTime || null,
-        lastCheckInArea: m.lastCheckInArea || null
-      };
-    }
-
-    // Migrate v1 member record safely
-    const pkg = String((m && m.packageName) || "");
-    const hasSpa = pkg.includes("Spa") || pkg.includes("Aqua") || pkg.includes("VIP");
-    const hasGym = pkg.includes("Fit") || pkg.includes("Aqua") || pkg.includes("VIP") || !hasSpa;
     return {
       id: safeId,
       code: String((m && m.code) || "APX-1000").trim(),
@@ -499,26 +503,30 @@
       phone: safePhone,
       pin: safePin,
       gym: {
-        active: hasGym,
-        plan: hasGym ? (pkg.includes("VIP") ? "Apex Fit + PT" : "Apex Fit (Standart)") : "Yok",
-        endDate: hasGym ? (m && m.endDate) || todayISO() : null,
-        ptSessions: hasGym && pkg.includes("VIP") ? 1 : 0,
-        frozen: Boolean(m && m.frozen)
+        active: Boolean(g.active),
+        plan: g.active ? String(g.plan || "Apex Fit (Standart)") : "Yok",
+        endDate: g.active ? g.endDate || todayISO() : null,
+        ptSessions: Math.max(0, Number(g.ptSessions) || 0),
+        frozen: Boolean(g.frozen),
+        frozenAt: g.frozen ? g.frozenAt || todayISO() : null
       },
       spa: {
-        active: hasSpa,
-        plan: hasSpa ? (pkg.includes("VIP") ? "Spa + Masaj VIP" : "Havuz & Termal") : "Yok",
-        endDate: hasSpa ? (m && m.endDate) || todayISO() : null,
-        massageSessions: hasSpa ? Math.max(0, Number(m && m.sessionsLeft) || 0) : 0,
-        frozen: Boolean(m && m.frozen)
+        active: Boolean(sp.active),
+        plan: sp.active ? String(sp.plan || "Havuz & Termal") : "Yok",
+        endDate: sp.active ? sp.endDate || todayISO() : null,
+        massageSessions: Math.max(0, Number(sp.massageSessions) || 0),
+        frozen: Boolean(sp.frozen),
+        frozenAt: sp.frozen ? sp.frozenAt || todayISO() : null
       },
       walletBalance: Math.max(0, roundMoney(m && m.walletBalance)),
       tabBalance: Math.max(0, roundMoney(m && m.tabBalance)),
       creditLimit: Math.max(0, roundMoney(m && m.creditLimit != null ? m.creditLimit : 1500)),
+      insideArea: (m && m.insideArea) || null,
+      checkedInAt: m && m.checkedInAt ? Number(m.checkedInAt) : null,
       lastCheckIn: (m && m.lastCheckIn) || "Henüz giriş yok",
-      lastCheckInDate: null,
-      lastCheckInTime: null,
-      lastCheckInArea: null
+      lastCheckInDate: (m && m.lastCheckInDate) || null,
+      lastCheckInTime: (m && m.lastCheckInTime) || null,
+      lastCheckInArea: (m && m.lastCheckInArea) || null
     };
   }
 
@@ -547,17 +555,15 @@
           area: String((c && c.area) || "Spor Salonu"),
           date: (c && c.date) || todayISO(),
           time: String((c && c.time) || ""),
+          checkOutTime: (c && c.checkOutTime) || null,
+          durationMin: c && c.durationMin != null ? Number(c.durationMin) : null,
+          status: (c && c.status) || (c && c.checkOutTime ? "Çıkış Yapıldı" : "Giriş"),
           source: String((c && c.source) || "Turnike / QR")
         }))
       : [];
     parsed.dailyCheckInBase = Math.max(0, Number(parsed.dailyCheckInBase || 0));
     parsed.lastGateEvent = parsed.lastGateEvent || null;
     const rawStaff = Array.isArray(parsed.staff) ? parsed.staff.map(normalizeStaff).filter((s) => s.username) : [];
-    rawStaff.forEach((s) => {
-      if (s.username === "admin" && s.password === "apex2026") {
-        s.password = "Ce284600";
-      }
-    });
     const hasActiveAdmin = rawStaff.some((s) => s.role === "admin" && s.active);
     parsed.staff = rawStaff.length && hasActiveAdmin ? rawStaff : createDefaultStaff();
     return parsed;
@@ -565,14 +571,8 @@
 
   function loadState() {
     try {
-      const rawV2 = localStorage.getItem(STORAGE_KEY);
-      if (rawV2) return normalizeState(JSON.parse(rawV2));
-      const rawV1 = localStorage.getItem(LEGACY_KEY);
-      if (rawV1) {
-        const migrated = normalizeState(JSON.parse(rawV1));
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
-        return migrated;
-      }
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) return normalizeState(JSON.parse(raw));
       const seed = createSeedState();
       localStorage.setItem(STORAGE_KEY, JSON.stringify(seed));
       return seed;
@@ -587,9 +587,7 @@
   function save() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch (err) {
-      // Ignore storage quota errors
-    }
+    } catch (err) {}
   }
 
   function reloadFromStorage() {
@@ -604,9 +602,7 @@
 
   if (typeof global.addEventListener === "function") {
     global.addEventListener("storage", function (e) {
-      if (e.key === STORAGE_KEY) {
-        reloadFromStorage();
-      }
+      if (e.key === STORAGE_KEY) reloadFromStorage();
     });
   }
 
@@ -649,29 +645,14 @@
     if (!raw) return null;
     const upper = raw.toUpperCase();
 
-    if (
-      upper === "APEX-GATE:GYM" ||
-      upper === "APEX-GATE-GYM" ||
-      upper === "GATE:GYM" ||
-      upper === "APEX:GYM"
-    ) {
+    if (upper === "APEX-GATE:GYM" || upper === "APEX-GATE-GYM" || upper === "GATE:GYM" || upper === "APEX:GYM") {
       return { type: "gate", area: "Spor Salonu", code: "APEX-GATE:GYM" };
     }
-
-    if (
-      upper === "APEX-GATE:SPA" ||
-      upper === "APEX-GATE-SPA" ||
-      upper === "GATE:SPA" ||
-      upper === "APEX:SPA"
-    ) {
+    if (upper === "APEX-GATE:SPA" || upper === "APEX-GATE-SPA" || upper === "GATE:SPA" || upper === "APEX:SPA") {
       return { type: "gate", area: "Spa & Havuz", code: "APEX-GATE:SPA" };
     }
-
     const memberMatch = upper.match(/(APX-\d+)/);
-    if (memberMatch) {
-      return { type: "member", code: memberMatch[1] };
-    }
-
+    if (memberMatch) return { type: "member", code: memberMatch[1] };
     return { type: "query", value: raw };
   }
 
@@ -688,168 +669,13 @@
     onSync(callback) {
       if (typeof callback === "function") syncListeners.push(callback);
     },
-    authenticateStaff(username, password) {
-      const u = normalizeUsername(username);
-      const p = String(password || "").trim();
-      if (!u || !p) {
-        return { ok: false, message: "Kullanıcı adı ve şifre gereklidir." };
-      }
-      const match = state.staff.find((s) => normalizeUsername(s.username) === u && s.password === p);
-      if (!match) {
-        return { ok: false, message: "Yetkili kullanıcı adı veya şifre hatalı." };
-      }
-      if (!match.active) {
-        return { ok: false, message: "Bu personel hesabı pasif durumda. Salon yöneticisi ile iletişime geçin." };
-      }
-      match.lastLogin = nowStampStr();
-      save();
-      return {
-        ok: true,
-        staff: {
-          id: match.id,
-          username: match.username,
-          displayName: match.displayName,
-          role: match.role
-        }
-      };
-    },
-
-    getStaffById(staffId) {
-      return state.staff.find((s) => s.id === staffId) || null;
-    },
-
-    addStaff(payload) {
-      const displayName = String(payload.displayName || "").trim();
-      const username = normalizeUsername(payload.username);
-      const password = String(payload.password || "").trim();
-      const phone = String(payload.phone || "").trim();
-      const validRoles = ["admin", "reception", "bar"];
-      const role = validRoles.includes(payload.role) ? payload.role : "reception";
-
-      if (displayName.length < 2) {
-        return { ok: false, message: "Geçerli bir personel adı soyadı girin." };
-      }
-      if (username.length < 3) {
-        return { ok: false, message: "Kullanıcı adı en az 3 karakter olmalıdır (harf, rakam, ., _, -)." };
-      }
-      if (state.staff.some((s) => s.username === username)) {
-        return { ok: false, message: `"${username}" kullanıcı adı zaten kayıtlı.` };
-      }
-      if (password.length < 4) {
-        return { ok: false, message: "Şifre en az 4 karakter olmalıdır." };
-      }
-
-      const staff = {
-        id: uid("st"),
-        username,
-        password,
-        displayName,
-        phone,
-        role,
-        active: true,
-        lastLogin: "Henüz giriş yok",
-        createdAt: formatDateTR(todayISO())
-      };
-      state.staff.push(staff);
-      save();
-      return { ok: true, staff };
-    },
-
-    updateStaff(staffId, patch, actorStaffId) {
-      const target = state.staff.find((s) => s.id === staffId);
-      if (!target) return { ok: false, message: "Personel bulunamadı." };
-
-      const displayName = String(patch.displayName || "").trim();
-      const username = normalizeUsername(patch.username);
-      const phone = String(patch.phone || "").trim();
-      const newPassword = String(patch.password || "").trim();
-      const validRoles = ["admin", "reception", "bar"];
-      const role = validRoles.includes(patch.role) ? patch.role : target.role;
-
-      if (displayName.length < 2) {
-        return { ok: false, message: "Geçerli bir personel adı soyadı girin." };
-      }
-      if (username.length < 3) {
-        return { ok: false, message: "Kullanıcı adı en az 3 karakter olmalıdır." };
-      }
-      if (state.staff.some((s) => s.id !== staffId && s.username === username)) {
-        return { ok: false, message: `"${username}" kullanıcı adı başka bir personelde kayıtlı.` };
-      }
-      if (newPassword && newPassword.length < 4) {
-        return { ok: false, message: "Yeni şifre en az 4 karakter olmalıdır (değiştirmek istemiyorsanız boş bırakın)." };
-      }
-
-      // Guard: prevent demoting the last active admin or self-demotion when last admin
-      if (target.role === "admin" && role !== "admin") {
-        const otherActiveAdmins = state.staff.filter(
-          (s) => s.id !== staffId && s.role === "admin" && s.active
-        );
-        if (otherActiveAdmins.length === 0) {
-          return { ok: false, message: "Sistemde en az 1 aktif Yönetici bulunmalıdır; son yöneticinin rolü düşürülemez." };
-        }
-        if (actorStaffId && actorStaffId === staffId) {
-          return { ok: false, message: "Kendi aktif yönetici rolünüzü bu ekrandan düşüremezsiniz." };
-        }
-      }
-
-      target.displayName = displayName;
-      target.username = username;
-      target.phone = phone;
-      target.role = role;
-      if (newPassword) target.password = newPassword;
-      save();
-      return { ok: true, staff: target };
-    },
-
-    toggleStaffActive(staffId, actorStaffId) {
-      const target = state.staff.find((s) => s.id === staffId);
-      if (!target) return { ok: false, message: "Personel bulunamadı." };
-
-      if (target.active) {
-        if (actorStaffId && actorStaffId === staffId) {
-          return { ok: false, message: "Kendi aktif hesabınızı pasife alamazsınız." };
-        }
-        if (target.role === "admin") {
-          const otherActiveAdmins = state.staff.filter(
-            (s) => s.id !== staffId && s.role === "admin" && s.active
-          );
-          if (otherActiveAdmins.length === 0) {
-            return { ok: false, message: "Sistemde en az 1 aktif Yönetici kalmalıdır." };
-          }
-        }
-      }
-
-      target.active = !target.active;
-      save();
-      return { ok: true, staff: target };
-    },
-
-    deleteStaff(staffId, actorStaffId) {
-      const idx = state.staff.findIndex((s) => s.id === staffId);
-      if (idx === -1) return { ok: false, message: "Personel bulunamadı." };
-      const target = state.staff[idx];
-
-      if (actorStaffId && actorStaffId === staffId) {
-        return { ok: false, message: "Kendi oturumunuz açık olan yönetici hesabını silemezsiniz." };
-      }
-      if (target.role === "admin") {
-        const otherActiveAdmins = state.staff.filter(
-          (s) => s.id !== staffId && s.role === "admin" && s.active
-        );
-        if (otherActiveAdmins.length === 0) {
-          return { ok: false, message: "Son aktif Yönetici hesabı silinemez." };
-        }
-      }
-
-      state.staff.splice(idx, 1);
-      save();
-      return { ok: true, staff: target };
-    },
     todayISO,
     daysRemaining,
     formatDateTR,
+    formatDurationTR,
     formatLastCheckIn,
     trLower,
+    normalizeUsername,
     phoneKey,
     parseQrPayload,
 
@@ -883,49 +709,226 @@
       return state;
     },
 
+    /* ---------- UNIFIED AUTH (ÜYE / PERSONEL / YÖNETİCİ) ---------- */
     authenticateMember(identifier, pin) {
       const cleanId = String(identifier || "").trim();
       const cleanPin = String(pin || "").trim();
       if (!cleanId) {
         return { ok: false, message: "Üye kodu (örn: APX-1001) veya telefon numarası girin." };
       }
-
       const idUpper = cleanId.toUpperCase();
       const idPhone = phoneKey(cleanId);
-
-      const member = state.members.find((m) => {
-        if (m.code.toUpperCase() === idUpper) return true;
-        if (idPhone.length >= 10 && phoneKey(m.phone) === idPhone) return true;
-        return false;
-      });
-
+      const member = state.members.find(
+        (m) => m.code.toUpperCase() === idUpper || (idPhone.length >= 10 && phoneKey(m.phone) === idPhone)
+      );
       if (!member) {
         return { ok: false, message: "Bu üye kodu veya telefon numarasıyla kayıtlı hesap bulunamadı." };
       }
-
-      if (!cleanPin) {
-        return { ok: false, message: "Lütfen 4 haneli giriş PIN kodunuzu girin." };
-      }
-
+      if (!cleanPin) return { ok: false, message: "Lütfen 4 haneli giriş PIN kodunuzu girin." };
       if (cleanPin !== String(member.pin)) {
-        return {
-          ok: false,
-          message: "Giriş PIN kodu hatalı. (Varsayılan PIN telefon numaranızın son 4 hanesidir.)"
-        };
+        return { ok: false, message: "Giriş PIN kodu hatalı. (Varsayılan PIN telefonun son 4 hanesidir.)" };
       }
-
-      return { ok: true, member };
+      return { ok: true, accountType: "member", member };
     },
 
+    authenticateStaff(username, password, requiredAdminOnly) {
+      const u = normalizeUsername(username);
+      const p = String(password || "").trim();
+      if (!u || !p) {
+        return { ok: false, message: "Kullanıcı adı ve şifre gereklidir." };
+      }
+      const match = state.staff.find((s) => normalizeUsername(s.username) === u && s.password === p);
+      if (!match) {
+        return { ok: false, message: "Kullanıcı adı veya şifre hatalı." };
+      }
+      if (!match.active) {
+        return { ok: false, message: "Bu personel hesabı pasif durumda. Salon yöneticisi ile iletişime geçin." };
+      }
+      if (requiredAdminOnly && match.role !== "admin") {
+        return {
+          ok: false,
+          message: "Bu hesap Yönetici yetkisine sahip değil. Lütfen 'Personel' sekmesinden giriş yapın."
+        };
+      }
+      match.lastLogin = nowStampStr();
+      save();
+      return {
+        ok: true,
+        accountType: "staff",
+        staff: {
+          id: match.id,
+          username: match.username,
+          displayName: match.displayName,
+          role: match.role
+        }
+      };
+    },
+
+    authenticateUnified(identifier, secret) {
+      const cleanId = String(identifier || "").trim();
+      const cleanSecret = String(secret || "").trim();
+      if (!cleanId || !cleanSecret) {
+        return { ok: false, message: "Kullanıcı bilgisi ve şifre/PIN gereklidir." };
+      }
+
+      // 1. Check staff / admin accounts first
+      const normUser = normalizeUsername(cleanId);
+      const staffMatch = state.staff.find((s) => normalizeUsername(s.username) === normUser);
+      if (staffMatch) {
+        if (!staffMatch.active) {
+          return { ok: false, message: "Bu hesap pasif durumda. Salon yöneticisi ile iletişime geçin." };
+        }
+        if (staffMatch.password === cleanSecret) {
+          staffMatch.lastLogin = nowStampStr();
+          save();
+          return {
+            ok: true,
+            accountType: "staff",
+            staff: {
+              id: staffMatch.id,
+              username: staffMatch.username,
+              displayName: staffMatch.displayName,
+              role: staffMatch.role
+            }
+          };
+        }
+        return { ok: false, message: "Giriş bilgileri hatalı. Lütfen şifrenizi kontrol edin." };
+      }
+
+      // 2. Check member accounts (by member code or phone)
+      const idUpper = cleanId.toUpperCase();
+      const idPhone = phoneKey(cleanId);
+      const memberMatch = state.members.find(
+        (m) => m.code.toUpperCase() === idUpper || (idPhone.length >= 10 && phoneKey(m.phone) === idPhone)
+      );
+      if (memberMatch) {
+        if (String(memberMatch.pin) === cleanSecret) {
+          return { ok: true, accountType: "member", member: memberMatch };
+        }
+        return { ok: false, message: "Giriş bilgileri hatalı. Lütfen PIN kodunuzu kontrol edin." };
+      }
+
+      return { ok: false, message: "Giriş bilgileri hatalı. Lütfen bilgilerinizi kontrol edip tekrar deneyin." };
+    },
+
+    /* ---------- STAFF CRUD ---------- */
+    getStaffById(staffId) {
+      return state.staff.find((s) => s.id === staffId) || null;
+    },
+
+    addStaff(payload) {
+      const displayName = String(payload.displayName || "").trim();
+      const username = normalizeUsername(payload.username);
+      const password = String(payload.password || "").trim();
+      const phone = String(payload.phone || "").trim();
+      const validRoles = ["admin", "reception", "bar"];
+      const role = validRoles.includes(payload.role) ? payload.role : "reception";
+
+      if (displayName.length < 2) return { ok: false, message: "Geçerli bir personel adı soyadı girin." };
+      if (username.length < 3) return { ok: false, message: "Kullanıcı adı en az 3 karakter olmalıdır." };
+      if (state.staff.some((s) => normalizeUsername(s.username) === username)) {
+        return { ok: false, message: `"${username}" kullanıcı adı zaten kayıtlı.` };
+      }
+      if (password.length < 4) return { ok: false, message: "Şifre en az 4 karakter olmalıdır." };
+
+      const staff = {
+        id: uid("st"),
+        username,
+        password,
+        displayName,
+        phone,
+        role,
+        active: true,
+        lastLogin: "Henüz giriş yok",
+        createdAt: formatDateTR(todayISO())
+      };
+      state.staff.push(staff);
+      save();
+      return { ok: true, staff };
+    },
+
+    updateStaff(staffId, patch, actorStaffId) {
+      const target = state.staff.find((s) => s.id === staffId);
+      if (!target) return { ok: false, message: "Personel bulunamadı." };
+
+      const displayName = String(patch.displayName || "").trim();
+      const username = normalizeUsername(patch.username);
+      const phone = String(patch.phone || "").trim();
+      const newPassword = String(patch.password || "").trim();
+      const validRoles = ["admin", "reception", "bar"];
+      const role = validRoles.includes(patch.role) ? patch.role : target.role;
+
+      if (displayName.length < 2) return { ok: false, message: "Geçerli bir personel adı soyadı girin." };
+      if (username.length < 3) return { ok: false, message: "Kullanıcı adı en az 3 karakter olmalıdır." };
+      if (state.staff.some((s) => s.id !== staffId && normalizeUsername(s.username) === username)) {
+        return { ok: false, message: `"${username}" kullanıcı adı başka bir personelde kayıtlı.` };
+      }
+      if (newPassword && newPassword.length < 4) {
+        return { ok: false, message: "Yeni şifre en az 4 karakter olmalıdır." };
+      }
+
+      if (target.role === "admin" && role !== "admin") {
+        const otherActiveAdmins = state.staff.filter((s) => s.id !== staffId && s.role === "admin" && s.active);
+        if (otherActiveAdmins.length === 0) {
+          return { ok: false, message: "Sistemde en az 1 aktif Yönetici bulunmalıdır." };
+        }
+        if (actorStaffId && actorStaffId === staffId) {
+          return { ok: false, message: "Kendi aktif yönetici rolünüzü düşüremezsiniz." };
+        }
+      }
+
+      target.displayName = displayName;
+      target.username = username;
+      target.phone = phone;
+      target.role = role;
+      if (newPassword) target.password = newPassword;
+      save();
+      return { ok: true, staff: target };
+    },
+
+    toggleStaffActive(staffId, actorStaffId) {
+      const target = state.staff.find((s) => s.id === staffId);
+      if (!target) return { ok: false, message: "Personel bulunamadı." };
+      if (target.active) {
+        if (actorStaffId && actorStaffId === staffId) {
+          return { ok: false, message: "Kendi aktif hesabınızı pasife alamazsınız." };
+        }
+        if (target.role === "admin") {
+          const otherActiveAdmins = state.staff.filter((s) => s.id !== staffId && s.role === "admin" && s.active);
+          if (otherActiveAdmins.length === 0) {
+            return { ok: false, message: "Sistemde en az 1 aktif Yönetici kalmalıdır." };
+          }
+        }
+      }
+      target.active = !target.active;
+      save();
+      return { ok: true, staff: target };
+    },
+
+    deleteStaff(staffId, actorStaffId) {
+      const idx = state.staff.findIndex((s) => s.id === staffId);
+      if (idx === -1) return { ok: false, message: "Personel bulunamadı." };
+      const target = state.staff[idx];
+      if (actorStaffId && actorStaffId === staffId) {
+        return { ok: false, message: "Kendi oturumunuz açık olan yönetici hesabını silemezsiniz." };
+      }
+      if (target.role === "admin") {
+        const otherActiveAdmins = state.staff.filter((s) => s.id !== staffId && s.role === "admin" && s.active);
+        if (otherActiveAdmins.length === 0) {
+          return { ok: false, message: "Son aktif Yönetici hesabı silinemez." };
+        }
+      }
+      state.staff.splice(idx, 1);
+      save();
+      return { ok: true, staff: target };
+    },
+
+    /* ---------- MEMBERS CRUD & CHECK-IN / CHECK-OUT ---------- */
     addMember(payload) {
       const name = String(payload.name || "").trim();
       const phone = String(payload.phone || "").trim();
-      if (name.length < 2) {
-        return { ok: false, message: "Geçerli bir ad soyad girin." };
-      }
-      if (digitsOnly(phone).length < 10) {
-        return { ok: false, message: "Geçerli bir telefon numarası girin (en az 10 rakam)." };
-      }
+      if (name.length < 2) return { ok: false, message: "Geçerli bir ad soyad girin." };
+      if (digitsOnly(phone).length < 10) return { ok: false, message: "Geçerli bir telefon numarası girin." };
 
       const gymActive = Boolean(payload.gymActive);
       const spaActive = Boolean(payload.spaActive);
@@ -942,8 +945,6 @@
         return { ok: false, message: "Spa & Havuz süresi en az 1 gün olmalıdır." };
       }
 
-      const walletBalance = Math.max(0, roundMoney(payload.walletBalance));
-      const creditLimit = Math.max(0, roundMoney(payload.creditLimit != null ? payload.creditLimit : 1500));
       const pinInput = digitsOnly(payload.pin);
       const pin = pinInput.length >= 4 ? pinInput.slice(0, 6) : defaultPinForPhone(phone);
 
@@ -958,18 +959,22 @@
           plan: gymActive ? payload.gymPlan || "Apex Fit (Standart)" : "Yok",
           endDate: gymActive ? addDaysISO(Math.round(gymDays)) : null,
           ptSessions: gymActive ? Math.max(0, Math.round(Number(payload.ptSessions) || 0)) : 0,
-          frozen: false
+          frozen: false,
+          frozenAt: null
         },
         spa: {
           active: spaActive,
           plan: spaActive ? payload.spaPlan || "Havuz & Termal (Sauna/Hamam)" : "Yok",
           endDate: spaActive ? addDaysISO(Math.round(spaDays)) : null,
           massageSessions: spaActive ? Math.max(0, Math.round(Number(payload.massageSessions) || 0)) : 0,
-          frozen: false
+          frozen: false,
+          frozenAt: null
         },
-        walletBalance,
+        walletBalance: Math.max(0, roundMoney(payload.walletBalance)),
         tabBalance: 0,
-        creditLimit,
+        creditLimit: Math.max(0, roundMoney(payload.creditLimit != null ? payload.creditLimit : 1500)),
+        insideArea: null,
+        checkedInAt: null,
         lastCheckIn: "Henüz giriş yok",
         lastCheckInDate: null,
         lastCheckInTime: null,
@@ -980,11 +985,44 @@
       return { ok: true, member };
     },
 
+    updateMember(memberId, patch) {
+      const m = state.members.find((x) => x.id === memberId);
+      if (!m) return { ok: false, message: "Üye bulunamadı." };
+      const name = String(patch.name || "").trim();
+      const phone = String(patch.phone || "").trim();
+      const pin = digitsOnly(patch.pin);
+      const creditLimit = roundMoney(patch.creditLimit);
+
+      if (name.length < 2) return { ok: false, message: "Geçerli bir ad soyad girin." };
+      if (digitsOnly(phone).length < 10) return { ok: false, message: "Geçerli bir telefon numarası girin." };
+      if (pin.length < 4) return { ok: false, message: "Mobil giriş PIN kodu en az 4 rakam olmalıdır." };
+      if (!Number.isFinite(creditLimit) || creditLimit < 0) {
+        return { ok: false, message: "Açık hesap limiti 0 veya büyük olmalıdır." };
+      }
+
+      m.name = name;
+      m.phone = phone;
+      m.pin = pin.slice(0, 6);
+      m.creditLimit = creditLimit;
+      syncLastGateEventForMember(m);
+      save();
+      return { ok: true, member: m };
+    },
+
+    deleteMember(memberId) {
+      const idx = state.members.findIndex((x) => x.id === memberId);
+      if (idx === -1) return { ok: false, message: "Üye bulunamadı." };
+      const [removed] = state.members.splice(idx, 1);
+      if (state.lastGateEvent && state.lastGateEvent.memberId === memberId) {
+        state.lastGateEvent = null;
+      }
+      save();
+      return { ok: true, member: removed };
+    },
+
     checkInMember(memberId, area, source) {
       const m = state.members.find((x) => x.id === memberId);
-      if (!m) {
-        return { ok: false, reason: "not_found", message: "Üye bulunamadı." };
-      }
+      if (!m) return { ok: false, reason: "not_found", message: "Üye bulunamadı." };
 
       const targetArea = area || (m.gym.active ? "Spor Salonu" : "Spa & Havuz");
       const trackKey = targetArea === "Spa & Havuz" ? "spa" : "gym";
@@ -1027,6 +1065,18 @@
       }
 
       if (ok) {
+        // Close any previous open check-in record if switching areas
+        if (m.insideArea) {
+          const prevOpen = state.checkIns.find((c) => c.memberId === m.id && !c.checkOutTime);
+          if (prevOpen) {
+            const mins = m.checkedInAt ? Math.max(1, Math.round((Date.now() - m.checkedInAt) / 60000)) : 30;
+            prevOpen.checkOutTime = t;
+            prevOpen.durationMin = mins;
+            prevOpen.status = "Çıkış Yapıldı";
+          }
+        }
+        m.insideArea = targetArea;
+        m.checkedInAt = Date.now();
         m.lastCheckInDate = today;
         m.lastCheckInTime = t;
         m.lastCheckInArea = targetArea;
@@ -1039,12 +1089,16 @@
           area: targetArea,
           date: today,
           time: t,
+          checkOutTime: null,
+          durationMin: null,
+          status: "İçeride",
           source: checkSource
         });
       }
 
       const gateEvent = {
         id: uid("g"),
+        eventType: "checkin",
         ok,
         reason,
         message,
@@ -1064,7 +1118,74 @@
         date: today,
         dateTR: formatDateTR(today),
         time: t,
+        durationMin: null,
         source: checkSource
+      };
+
+      state.lastGateEvent = gateEvent;
+      save();
+      return { ...gateEvent, member: m };
+    },
+
+    checkOutMember(memberId, source) {
+      const m = state.members.find((x) => x.id === memberId);
+      if (!m) return { ok: false, reason: "not_found", message: "Üye bulunamadı." };
+      if (!m.insideArea) return { ok: false, reason: "not_inside", message: `${m.name} şu an salonda kayıtlı değil.` };
+
+      const exitArea = m.insideArea;
+      const trackKey = exitArea === "Spa & Havuz" ? "spa" : "gym";
+      const otherKey = trackKey === "gym" ? "spa" : "gym";
+      const t = nowTimeStr();
+      const today = todayISO();
+      const durationMin = m.checkedInAt ? Math.max(1, Math.round((Date.now() - m.checkedInAt) / 60000)) : 45;
+
+      const openLog = state.checkIns.find((c) => c.memberId === m.id && !c.checkOutTime);
+      if (openLog) {
+        openLog.checkOutTime = t;
+        openLog.durationMin = durationMin;
+        openLog.status = "Çıkış Yapıldı";
+      }
+
+      m.insideArea = null;
+      m.checkedInAt = null;
+
+      const trackSnap = buildTrackSnapshot(
+        m[trackKey],
+        exitArea,
+        trackKey === "gym" ? "PT" : "Masaj",
+        trackKey === "gym" ? m.gym.ptSessions : m.spa.massageSessions
+      );
+      const otherSnap = buildTrackSnapshot(
+        m[otherKey],
+        otherKey === "gym" ? "Spor Salonu" : "Spa & Havuz",
+        otherKey === "gym" ? "PT" : "Masaj",
+        otherKey === "gym" ? m.gym.ptSessions : m.spa.massageSessions
+      );
+
+      const gateEvent = {
+        id: uid("g"),
+        eventType: "checkout",
+        ok: true,
+        reason: "checkout",
+        message: `İyi günler, ${m.name}! ${exitArea} çıkışınız kaydedildi (${formatDurationTR(durationMin)}).`,
+        memberId: m.id,
+        memberCode: m.code,
+        memberName: m.name,
+        memberPhone: m.phone,
+        area: exitArea,
+        trackKey,
+        track: trackSnap,
+        otherTrack: otherSnap,
+        walletBalance: m.walletBalance,
+        tabBalance: m.tabBalance,
+        creditLimit: m.creditLimit,
+        hasDebt: m.tabBalance > 0,
+        expiringSoon: trackSnap.active && trackSnap.daysLeft >= 0 && trackSnap.daysLeft <= 7,
+        date: today,
+        dateTR: formatDateTR(today),
+        time: t,
+        durationMin,
+        source: source || "Turnike / QR Çıkış"
       };
 
       state.lastGateEvent = gateEvent;
@@ -1081,6 +1202,10 @@
           message: "Geçersiz kapı QR kodu. Salondaki APEX-GATE:GYM veya APEX-GATE:SPA kodunu okutun."
         };
       }
+      const m = state.members.find((x) => x.id === memberId);
+      if (m && m.insideArea === parsed.area) {
+        return this.checkOutMember(memberId, "Mobil QR Çıkış");
+      }
       return this.checkInMember(memberId, parsed.area, "Mobil Giriş QR");
     },
 
@@ -1088,15 +1213,9 @@
       const m = state.members.find((x) => x.id === memberId);
       if (!m) return { ok: false, message: "Üye bulunamadı." };
       const track = m[trackName];
-      if (!track || !track.active) {
-        return { ok: false, message: "Aktif üyelik kaydı bulunamadı." };
-      }
-      if (track.frozen) {
-        return { ok: false, message: "Üyelik dondurulmuş olduğu için seans düşülemez." };
-      }
-      if (daysRemaining(track.endDate) < 0) {
-        return { ok: false, message: "Üyelik süresi dolmuş olduğu için seans düşülemez." };
-      }
+      if (!track || !track.active) return { ok: false, message: "Aktif üyelik kaydı bulunamadı." };
+      if (track.frozen) return { ok: false, message: "Üyelik dondurulmuş olduğu için seans düşülemez." };
+      if (daysRemaining(track.endDate) < 0) return { ok: false, message: "Üyelik süresi dolmuş olduğu için seans düşülemez." };
       if (trackName === "gym") {
         if (m.gym.ptSessions <= 0) return { ok: false, message: "Kalan PT seans hakkı yok." };
         m.gym.ptSessions -= 1;
@@ -1118,6 +1237,7 @@
         track.active = true;
         track.plan = defaultPlan;
         track.frozen = false;
+        track.frozenAt = null;
         track.endDate = addDaysISO(days);
       } else {
         const base =
@@ -1159,54 +1279,13 @@
       return { ok: true, frozen: track.frozen, addedDays };
     },
 
-    updateMember(memberId, patch) {
-      const m = state.members.find((x) => x.id === memberId);
-      if (!m) return { ok: false, message: "Üye bulunamadı." };
-      const name = String(patch.name || "").trim();
-      const phone = String(patch.phone || "").trim();
-      const pin = digitsOnly(patch.pin);
-      const creditLimit = roundMoney(patch.creditLimit);
-
-      if (name.length < 2) return { ok: false, message: "Geçerli bir ad soyad girin." };
-      if (digitsOnly(phone).length < 10) return { ok: false, message: "Geçerli bir telefon numarası girin." };
-      if (pin.length < 4) return { ok: false, message: "Mobil giriş PIN kodu en az 4 rakam olmalıdır." };
-      if (!Number.isFinite(creditLimit) || creditLimit < 0) {
-        return { ok: false, message: "Açık hesap limiti 0 veya büyük olmalıdır." };
-      }
-
-      m.name = name;
-      m.phone = phone;
-      m.pin = pin.slice(0, 6);
-      m.creditLimit = creditLimit;
-      syncLastGateEventForMember(m);
-      save();
-      return { ok: true, member: m };
-    },
-
-    deleteMember(memberId) {
-      const idx = state.members.findIndex((x) => x.id === memberId);
-      if (idx === -1) return { ok: false, message: "Üye bulunamadı." };
-      const [removed] = state.members.splice(idx, 1);
-      if (state.lastGateEvent && state.lastGateEvent.memberId === memberId) {
-        state.lastGateEvent = null;
-      }
-      save();
-      return { ok: true, member: removed };
-    },
-
+    /* ---------- PRODUCTS & POS ---------- */
     addProduct(category, name, price) {
       const cleanName = String(name || "").trim();
       const numPrice = roundMoney(price);
       if (!cleanName) return { ok: false, message: "Ürün adı boş olamaz." };
-      if (!Number.isFinite(numPrice) || numPrice <= 0) {
-        return { ok: false, message: "Geçerli bir fiyat girin (0'dan büyük)." };
-      }
-      const prod = {
-        id: uid("p"),
-        category: String(category || "").trim() || "Vitamin Bar",
-        name: cleanName,
-        price: numPrice
-      };
+      if (!Number.isFinite(numPrice) || numPrice <= 0) return { ok: false, message: "Geçerli bir fiyat girin." };
+      const prod = { id: uid("p"), category: String(category || "").trim() || "Vitamin Bar", name: cleanName, price: numPrice };
       state.products.push(prod);
       save();
       return { ok: true, product: prod };
@@ -1218,9 +1297,7 @@
       const cleanName = String(patch.name || "").trim();
       const numPrice = roundMoney(patch.price);
       if (!cleanName) return { ok: false, message: "Ürün adı boş olamaz." };
-      if (!Number.isFinite(numPrice) || numPrice <= 0) {
-        return { ok: false, message: "Geçerli bir fiyat girin (0'dan büyük)." };
-      }
+      if (!Number.isFinite(numPrice) || numPrice <= 0) return { ok: false, message: "Geçerli bir fiyat girin." };
       p.category = String(patch.category || "").trim() || "Vitamin Bar";
       p.name = cleanName;
       p.price = numPrice;
@@ -1240,27 +1317,19 @@
       if (!cartItems.length) return { ok: false, message: "Sepet boş." };
       const total = roundMoney(cartItems.reduce((sum, item) => sum + item.price * item.qty, 0));
       const summary = cartItems.map((i) => `${i.name} (x${i.qty})`).join(", ");
-
       const member = memberId ? state.members.find((m) => m.id === memberId) : null;
 
       if ((paymentMethod === "tab" || paymentMethod === "wallet") && !member) {
         return { ok: false, message: "Hesaba eklemek veya cüzdandan düşmek için üye seçmelisiniz." };
       }
-
       if (paymentMethod === "tab") {
         if (member.tabBalance + total > member.creditLimit) {
-          return {
-            ok: false,
-            message: `${member.name} için açık hesap limiti (${member.creditLimit} TL) aşılıyor!`
-          };
+          return { ok: false, message: `${member.name} için açık hesap limiti (${member.creditLimit} TL) aşılıyor!` };
         }
         member.tabBalance = roundMoney(member.tabBalance + total);
       } else if (paymentMethod === "wallet") {
         if (member.walletBalance < total) {
-          return {
-            ok: false,
-            message: `${member.name} cüzdan bakiyesi yetersiz (Mevcut: ${member.walletBalance} TL).`
-          };
+          return { ok: false, message: `${member.name} cüzdan bakiyesi yetersiz (Mevcut: ${member.walletBalance} TL).` };
         }
         member.walletBalance = roundMoney(member.walletBalance - total);
       }
@@ -1321,15 +1390,14 @@
       return { ok: true, walletBalance: m.walletBalance };
     },
 
+    /* ---------- APPOINTMENTS ---------- */
     createAppointment(payload) {
       if (!payload.date || payload.date < todayISO()) {
         return { ok: false, message: "Geçmiş bir tarihe randevu oluşturulamaz." };
       }
-
       const activeAtSlot = state.appointments.filter(
         (a) => a.status !== "İptal" && a.date === payload.date && a.time === payload.time
       );
-
       let chosenRoom = payload.room;
       let chosenStaff = payload.staff || "İlk Müsait";
       const isConsultation = chosenRoom === "Resepsiyon / Danışma";
@@ -1348,23 +1416,15 @@
         if (chosenStaff !== "İlk Müsait") {
           const staffConflict = activeAtSlot.find((a) => a.staff === chosenStaff);
           if (staffConflict) {
-            return {
-              ok: false,
-              message: `Çakışma: ${formatDateTR(payload.date)} ${payload.time} saatinde ${chosenStaff} başka bir randevuda.`
-            };
+            return { ok: false, message: `Çakışma: ${formatDateTR(payload.date)} ${payload.time} saatinde ${chosenStaff} dolu.` };
           }
         }
       } else {
         const conflict = activeAtSlot.find(
-          (a) =>
-            (chosenRoom && a.room === chosenRoom) ||
-            (chosenStaff !== "İlk Müsait" && a.staff === chosenStaff)
+          (a) => (chosenRoom && a.room === chosenRoom) || (chosenStaff !== "İlk Müsait" && a.staff === chosenStaff)
         );
         if (conflict) {
-          return {
-            ok: false,
-            message: `Çakışma: ${formatDateTR(payload.date)} ${payload.time} saatinde ${conflict.room} / ${conflict.staff} dolu.`
-          };
+          return { ok: false, message: `Çakışma: ${formatDateTR(payload.date)} ${payload.time} saatinde ${conflict.room} / ${conflict.staff} dolu.` };
         }
       }
 
@@ -1397,22 +1457,15 @@
     findMember(query) {
       const raw = String(query || "").trim();
       if (!raw) return null;
-
-      // Support scanning member QR payload like "APEX:APX-1001"
       const parsed = parseQrPayload(raw);
       if (parsed && parsed.type === "member") {
         const byQr = state.members.find((m) => m.code.toUpperCase() === parsed.code);
         if (byQr) return byQr;
       }
-
       const qLower = trLower(raw);
       const qDigits = digitsOnly(raw);
-
-      // 1. Exact member code match
       const exactCode = state.members.find((m) => trLower(m.code) === qLower);
       if (exactCode) return exactCode;
-
-      // 2. Exact phone match (or tail match with >= 7 digits)
       if (qDigits.length >= 7) {
         const qTail = phoneKey(raw);
         const byPhone = state.members.find((m) => {
@@ -1421,16 +1474,11 @@
         });
         if (byPhone) return byPhone;
       }
-
-      // 3. Exact full name match
       const exactName = state.members.find((m) => trLower(m.name) === qLower);
       if (exactName) return exactName;
-
-      // 4. Partial name match (require at least 2 characters to avoid accidental 1-letter matches)
       if (qLower.length >= 2) {
         return state.members.find((m) => trLower(m.name).includes(qLower)) || null;
       }
-
       return null;
     },
 
@@ -1454,6 +1502,7 @@
 
       const today = todayISO();
       const todayCheckIns = state.checkIns.filter((c) => !c.date || c.date === today);
+      const insideMembers = state.members.filter((m) => Boolean(m.insideArea));
 
       return {
         totalBarSales,
@@ -1468,7 +1517,10 @@
         memberCount: state.members.length,
         todayCheckInCount: todayCheckIns.length,
         todayGymCheckIns: todayCheckIns.filter((c) => c.area === "Spor Salonu").length,
-        todaySpaCheckIns: todayCheckIns.filter((c) => c.area === "Spa & Havuz").length
+        todaySpaCheckIns: todayCheckIns.filter((c) => c.area === "Spa & Havuz").length,
+        insideCount: insideMembers.length,
+        insideGymCount: insideMembers.filter((m) => m.insideArea === "Spor Salonu").length,
+        insideSpaCount: insideMembers.filter((m) => m.insideArea === "Spa & Havuz").length
       };
     }
   };
