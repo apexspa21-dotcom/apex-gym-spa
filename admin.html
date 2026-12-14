@@ -64,26 +64,6 @@
               <button type="submit" class="btn btn-primary" style="width:100%;">Yetkili Paneline Giriş Yap</button>
             </div>
           </form>
-
-          <div class="staff-demo-box">
-            <div class="eyebrow" style="margin-bottom:8px;">Test Hesapları (Rol Ayrımı)</div>
-            <div style="display:grid; gap:8px;">
-              <button type="button" class="demo-login-item" onclick="quickStaffLogin('admin', 'apex2026')">
-                <div>
-                  <strong>👑 Salon Yöneticisi</strong>
-                  <div class="muted" style="font-size:11.5px;">Kullanıcı: <code>admin</code> • Şifre: <code>apex2026</code> • Tam Yetki</div>
-                </div>
-                <span class="btn btn-sm btn-primary">Giriş</span>
-              </button>
-              <button type="button" class="demo-login-item" onclick="quickStaffLogin('resepsiyon', '1234')">
-                <div>
-                  <strong>🖥️ Resepsiyon Görevlisi</strong>
-                  <div class="muted" style="font-size:11.5px;">Kullanıcı: <code>resepsiyon</code> • Şifre: <code>1234</code> • Operasyonel Yetki</div>
-                </div>
-                <span class="btn btn-sm btn-teal">Giriş</span>
-              </button>
-            </div>
-          </div>
         </div>
       </div>
     </div>
@@ -100,13 +80,13 @@
           <h2 class="section-title">The Apex — Üyelik, Randevu &amp; Bar Yönetimi</h2>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button class="btn btn-primary" onclick="openNewMemberModal()">+ Yeni Üye Kaydı (Gym / Spa)</button>
+          <button id="btn-new-member-top" class="btn btn-primary" onclick="openNewMemberModal()">+ Yeni Üye Kaydı (Gym / Spa)</button>
           <button class="btn btn-teal" onclick="setCrmTab('pos')">Vitamin Bar / Hesaba Yaz</button>
         </div>
       </div>
 
       <!-- Hızlı Turnike / QR Check-in Çubuğu -->
-      <form class="quick-scanner-bar" onsubmit="handleQuickScanner(event)">
+      <form id="crm-quick-scanner-form" class="quick-scanner-bar" onsubmit="handleQuickScanner(event)">
         <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
           <span class="badge badge-accent">Turnike / QR</span>
           <strong style="font-size:13.5px;">Resepsiyon Check-in &amp; Kapı QR'ları:</strong>
@@ -135,6 +115,7 @@
         <button class="crm-tab" data-crm="pos" onclick="setCrmTab('pos')">Vitamin Bar / Kafe (Hesaba Ekle)</button>
         <button class="crm-tab" data-crm="appointments" onclick="setCrmTab('appointments')">Masaj, Spa &amp; PT Randevuları</button>
         <button class="crm-tab" data-crm="logs" onclick="setCrmTab('logs')">Analitik, Girişler &amp; Yedek</button>
+        <button id="crm-tab-staff" class="crm-tab hidden" data-crm="staff" onclick="setCrmTab('staff')">👑 Personel &amp; Yetkiler</button>
       </div>
 
       <!-- CRM Alt Sekme 1: Üyeler -->
@@ -384,6 +365,69 @@
                 <button class="btn btn-danger" onclick="resetDemoState()">Örnek Verilere Sıfırla (Yönetici)</button>
               </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CRM Alt Sekme 5: Personel & Yetki Yönetimi (Sadece Yönetici) -->
+      <section id="crm-panel-staff" class="hidden">
+        <div class="card" style="margin-bottom:18px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:14px;">
+            <div>
+              <div class="eyebrow">Yönetici Özel • Erişim Kontrolü</div>
+              <h3>Personel, Resepsiyon &amp; Rol Yönetimi</h3>
+            </div>
+            <button class="btn btn-primary" onclick="openNewStaffModal()">+ Yeni Personel Ekle</button>
+          </div>
+
+          <div id="staff-summary-strip" class="occupancy-grid" style="margin-top:0; margin-bottom:16px;"></div>
+
+          <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
+            <input id="staff-search" class="input" style="max-width:250px;" placeholder="Personel adı, kullanıcı adı, tel..." oninput="renderStaffView()" />
+            <select id="staff-role-filter" class="select" style="max-width:220px;" onchange="renderStaffView()">
+              <option value="all">Tüm Personel</option>
+              <option value="admin">👑 Sadece Yöneticiler</option>
+              <option value="reception">🖥️ Sadece Resepsiyon</option>
+              <option value="bar">🥤 Sadece Vitamin Bar</option>
+              <option value="inactive">Pasif Hesaplar</option>
+            </select>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Personel / İletişim</th>
+                  <th>Kullanıcı Adı</th>
+                  <th>Yetki Rolü</th>
+                  <th>Durum &amp; Son Giriş</th>
+                  <th style="text-align:right;">İşlemler</th>
+                </tr>
+              </thead>
+              <tbody id="crm-staff-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Rol Yetki Matrisi -->
+        <div class="pkg-grid">
+          <div class="card card-accent">
+            <span class="badge badge-gold">👑 Yönetici (Tam Yetki)</span>
+            <p class="muted" style="font-size:12.5px; margin:10px 0 0;">
+              Tüm modüllere erişir: personel ekleme/düzenleme/pasife alma/silme, üye &amp; ürün silme, yedek geri yükleme ve sistem sıfırlama.
+            </p>
+          </div>
+          <div class="card">
+            <span class="badge badge-teal">🖥️ Resepsiyon (Operasyonel)</span>
+            <p class="muted" style="font-size:12.5px; margin:10px 0 0;">
+              Turnike check-in, kapı QR'ları, yeni üye kaydı/düzenleme, süre uzatma/dondurma, tahsilat, Vitamin Bar POS ve randevu yönetimi. Silme ve personel yönetimi kapalıdır.
+            </p>
+          </div>
+          <div class="card">
+            <span class="badge badge-accent">🥤 Vitamin Bar / Kafe</span>
+            <p class="muted" style="font-size:12.5px; margin:10px 0 0;">
+              Yalnızca Vitamin Bar POS ekranını görür: üye QR/kodu ile hızlı adisyon oluşturma, açık hesaba yazma, cüzdandan düşme ve peşin tahsilat.
+            </p>
           </div>
         </div>
       </section>

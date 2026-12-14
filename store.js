@@ -95,6 +95,61 @@
     return prefix + "_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   }
 
+  function createDefaultStaff() {
+    const todayTR = formatDateTR(todayISO());
+    return [
+      {
+        id: "st_admin",
+        username: "admin",
+        password: "Ce284600",
+        displayName: "Salon Yöneticisi",
+        phone: "0532 000 00 01",
+        role: "admin",
+        active: true,
+        lastLogin: "Henüz giriş yok",
+        createdAt: todayTR
+      },
+      {
+        id: "st_recep",
+        username: "resepsiyon",
+        password: "1234",
+        displayName: "Resepsiyon Görevlisi",
+        phone: "0532 000 00 02",
+        role: "reception",
+        active: true,
+        lastLogin: "Henüz giriş yok",
+        createdAt: todayTR
+      },
+      {
+        id: "st_bar",
+        username: "bar",
+        password: "1234",
+        displayName: "Vitamin Bar Görevlisi",
+        phone: "0532 000 00 03",
+        role: "bar",
+        active: true,
+        lastLogin: "Henüz giriş yok",
+        createdAt: todayTR
+      }
+    ];
+  }
+
+  function normalizeStaff(s) {
+    const validRoles = ["admin", "reception", "bar"];
+    const role = validRoles.includes(s && s.role) ? s.role : "reception";
+    return {
+      id: String((s && s.id) || uid("st")),
+      username: String((s && s.username) || "").trim().toLowerCase(),
+      password: String((s && s.password) || "1234"),
+      displayName: String((s && s.displayName) || "Personel").trim(),
+      phone: String((s && s.phone) || "").trim(),
+      role,
+      active: s && typeof s.active === "boolean" ? s.active : true,
+      lastLogin: String((s && s.lastLogin) || "Henüz giriş yok"),
+      createdAt: String((s && s.createdAt) || formatDateTR(todayISO()))
+    };
+  }
+
   function createSeedState() {
     const today = todayISO();
     const yesterday = yesterdayISO();
@@ -377,7 +432,8 @@
         }
       ],
       dailyCheckInBase: 42,
-      lastGateEvent: null
+      lastGateEvent: null,
+      staff: createDefaultStaff()
     };
   }
 
@@ -483,6 +539,14 @@
       : [];
     parsed.dailyCheckInBase = Math.max(0, Number(parsed.dailyCheckInBase || 0));
     parsed.lastGateEvent = parsed.lastGateEvent || null;
+    const rawStaff = Array.isArray(parsed.staff) ? parsed.staff.map(normalizeStaff).filter((s) => s.username) : [];
+    rawStaff.forEach((s) => {
+      if (s.username === "admin" && s.password === "apex2026") {
+        s.password = "Ce284600";
+      }
+    });
+    const hasActiveAdmin = rawStaff.some((s) => s.role === "admin" && s.active);
+    parsed.staff = rawStaff.length && hasActiveAdmin ? rawStaff : createDefaultStaff();
     return parsed;
   }
 
@@ -506,11 +570,6 @@
 
   let state = loadState();
   const syncListeners = [];
-
-  const DEFAULT_STAFF = [
-    { username: "admin", password: "apex2026", displayName: "Salon Yöneticisi", role: "admin" },
-    { username: "resepsiyon", password: "1234", displayName: "Resepsiyon Görevlisi", role: "reception" }
-  ];
 
   function save() {
     try {
@@ -622,14 +681,162 @@
       if (!u || !p) {
         return { ok: false, message: "Kullanıcı adı ve şifre gereklidir." };
       }
-      const match = DEFAULT_STAFF.find((s) => s.username === u && s.password === p);
+      const match = state.staff.find((s) => s.username === u && s.password === p);
       if (!match) {
         return { ok: false, message: "Yetkili kullanıcı adı veya şifre hatalı." };
       }
+      if (!match.active) {
+        return { ok: false, message: "Bu personel hesabı pasif durumda. Salon yöneticisi ile iletişime geçin." };
+      }
+      match.lastLogin = nowStampStr();
+      save();
       return {
         ok: true,
-        staff: { username: match.username, displayName: match.displayName, role: match.role }
+        staff: {
+          id: match.id,
+          username: match.username,
+          displayName: match.displayName,
+          role: match.role
+        }
       };
+    },
+
+    getStaffById(staffId) {
+      return state.staff.find((s) => s.id === staffId) || null;
+    },
+
+    addStaff(payload) {
+      const displayName = String(payload.displayName || "").trim();
+      const username = String(payload.username || "")
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9._-]/g, "");
+      const password = String(payload.password || "").trim();
+      const phone = String(payload.phone || "").trim();
+      const validRoles = ["admin", "reception", "bar"];
+      const role = validRoles.includes(payload.role) ? payload.role : "reception";
+
+      if (displayName.length < 2) {
+        return { ok: false, message: "Geçerli bir personel adı soyadı girin." };
+      }
+      if (username.length < 3) {
+        return { ok: false, message: "Kullanıcı adı en az 3 karakter olmalıdır (harf, rakam, ., _, -)." };
+      }
+      if (state.staff.some((s) => s.username === username)) {
+        return { ok: false, message: `"${username}" kullanıcı adı zaten kayıtlı.` };
+      }
+      if (password.length < 4) {
+        return { ok: false, message: "Şifre en az 4 karakter olmalıdır." };
+      }
+
+      const staff = {
+        id: uid("st"),
+        username,
+        password,
+        displayName,
+        phone,
+        role,
+        active: true,
+        lastLogin: "Henüz giriş yok",
+        createdAt: formatDateTR(todayISO())
+      };
+      state.staff.push(staff);
+      save();
+      return { ok: true, staff };
+    },
+
+    updateStaff(staffId, patch, actorStaffId) {
+      const target = state.staff.find((s) => s.id === staffId);
+      if (!target) return { ok: false, message: "Personel bulunamadı." };
+
+      const displayName = String(patch.displayName || "").trim();
+      const username = String(patch.username || "")
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9._-]/g, "");
+      const phone = String(patch.phone || "").trim();
+      const newPassword = String(patch.password || "").trim();
+      const validRoles = ["admin", "reception", "bar"];
+      const role = validRoles.includes(patch.role) ? patch.role : target.role;
+
+      if (displayName.length < 2) {
+        return { ok: false, message: "Geçerli bir personel adı soyadı girin." };
+      }
+      if (username.length < 3) {
+        return { ok: false, message: "Kullanıcı adı en az 3 karakter olmalıdır." };
+      }
+      if (state.staff.some((s) => s.id !== staffId && s.username === username)) {
+        return { ok: false, message: `"${username}" kullanıcı adı başka bir personelde kayıtlı.` };
+      }
+      if (newPassword && newPassword.length < 4) {
+        return { ok: false, message: "Yeni şifre en az 4 karakter olmalıdır (değiştirmek istemiyorsanız boş bırakın)." };
+      }
+
+      // Guard: prevent demoting the last active admin or self-demotion when last admin
+      if (target.role === "admin" && role !== "admin") {
+        const otherActiveAdmins = state.staff.filter(
+          (s) => s.id !== staffId && s.role === "admin" && s.active
+        );
+        if (otherActiveAdmins.length === 0) {
+          return { ok: false, message: "Sistemde en az 1 aktif Yönetici bulunmalıdır; son yöneticinin rolü düşürülemez." };
+        }
+        if (actorStaffId && actorStaffId === staffId) {
+          return { ok: false, message: "Kendi aktif yönetici rolünüzü bu ekrandan düşüremezsiniz." };
+        }
+      }
+
+      target.displayName = displayName;
+      target.username = username;
+      target.phone = phone;
+      target.role = role;
+      if (newPassword) target.password = newPassword;
+      save();
+      return { ok: true, staff: target };
+    },
+
+    toggleStaffActive(staffId, actorStaffId) {
+      const target = state.staff.find((s) => s.id === staffId);
+      if (!target) return { ok: false, message: "Personel bulunamadı." };
+
+      if (target.active) {
+        if (actorStaffId && actorStaffId === staffId) {
+          return { ok: false, message: "Kendi aktif hesabınızı pasife alamazsınız." };
+        }
+        if (target.role === "admin") {
+          const otherActiveAdmins = state.staff.filter(
+            (s) => s.id !== staffId && s.role === "admin" && s.active
+          );
+          if (otherActiveAdmins.length === 0) {
+            return { ok: false, message: "Sistemde en az 1 aktif Yönetici kalmalıdır." };
+          }
+        }
+      }
+
+      target.active = !target.active;
+      save();
+      return { ok: true, staff: target };
+    },
+
+    deleteStaff(staffId, actorStaffId) {
+      const idx = state.staff.findIndex((s) => s.id === staffId);
+      if (idx === -1) return { ok: false, message: "Personel bulunamadı." };
+      const target = state.staff[idx];
+
+      if (actorStaffId && actorStaffId === staffId) {
+        return { ok: false, message: "Kendi oturumunuz açık olan yönetici hesabını silemezsiniz." };
+      }
+      if (target.role === "admin") {
+        const otherActiveAdmins = state.staff.filter(
+          (s) => s.id !== staffId && s.role === "admin" && s.active
+        );
+        if (otherActiveAdmins.length === 0) {
+          return { ok: false, message: "Son aktif Yönetici hesabı silinemez." };
+        }
+      }
+
+      state.staff.splice(idx, 1);
+      save();
+      return { ok: true, staff: target };
     },
     todayISO,
     daysRemaining,

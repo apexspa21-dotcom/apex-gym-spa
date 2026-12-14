@@ -12,8 +12,8 @@ Diyarbakır Kayapınar Mövenpick Otel bünyesindeki **The Apex Spa & Fitness** 
 ## Test Hesapları
 
 ### Yetkili / Personel Girişi (`/admin`)
-- **Salon Yöneticisi (Tam Yetki):** Kullanıcı `admin` • Şifre `apex2026`
-- **Resepsiyon Görevlisi (Operasyonel Yetki):** Kullanıcı `resepsiyon` • Şifre `1234`
+- **Salon Yöneticisi (Tam Yetki):** Kullanıcı `admin` *(tanımlı yönetici şifresi ile)*
+- **Resepsiyon Görevlisi (Operasyonel Yetki):** Kullanıcı `resepsiyon` *(yönetici panelindeki `Personel & Yetkiler` sekmesinden tüm personel hesapları ve şifreleri yönetilebilir)*
 
 ### Örnek Üye Hesapları (`/` → Üye Girişi & QR)
 - **Ahmet Karahan:** `APX-1001` • PIN `1890` (Gym + Spa aktif, borç yok)

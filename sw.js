@@ -1,4 +1,4 @@
-const CACHE_VERSION = "the-apex-pwa-v3";
+const CACHE_VERSION = "the-apex-pwa-v4";
 const PRECACHE_ASSETS = [
   "./",
   "./index.html",

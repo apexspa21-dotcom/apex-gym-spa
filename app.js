@@ -244,38 +244,6 @@
   /* =========================================================
      MÜŞTERİ GİRİŞİ & SALON GİRİŞ QR OKUTMA
      ========================================================= */
-  function renderDemoLoginList() {
-    const list = document.getElementById("demo-login-list");
-    if (!list) return;
-    const members = ApexStore.getState().members;
-    list.innerHTML = members
-      .map((m) => {
-        const tracks = [];
-        if (m.gym.active) {
-          tracks.push(`Gym: ${formatDaysLabel(m.gym)} (${ApexStore.formatDateTR(m.gym.endDate)})`);
-        }
-        if (m.spa.active) {
-          tracks.push(`Spa: ${formatDaysLabel(m.spa)} (${ApexStore.formatDateTR(m.spa.endDate)})`);
-        }
-        const finance = `Cüzdan: ${formatTL(m.walletBalance)} • Borç: ${formatTL(m.tabBalance)}`;
-        return `
-          <button type="button" class="demo-login-item" onclick="quickDemoLogin('${esc(m.id)}')">
-            <div>
-              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                <strong>${esc(m.name)}</strong>
-                <span class="badge badge-accent">${esc(m.code)}</span>
-                <span class="muted" style="font-size:11.5px;">PIN: ${esc(m.pin)}</span>
-              </div>
-              <div class="muted" style="font-size:11.5px; margin-top:4px;">${esc(tracks.join(" | "))}</div>
-              <div style="font-size:11.5px; margin-top:2px; color:${m.tabBalance > 0 ? "var(--warning)" : "var(--teal)"};">${esc(finance)}</div>
-            </div>
-            <span class="btn btn-sm btn-primary">Giriş Yap</span>
-          </button>
-        `;
-      })
-      .join("");
-  }
-
   function renderMemberArea() {
     const m = getLoggedInMember();
     const loginView = document.getElementById("member-login-view");
@@ -284,7 +252,6 @@
     if (!m) {
       loginView.classList.remove("hidden");
       dashView.classList.add("hidden");
-      renderDemoLoginList();
       updatePwaInstallUI();
       return;
     }
@@ -311,19 +278,6 @@
       gateResultBox.innerHTML = "";
     }
     showToast(`Hoş geldiniz, ${res.member.name}! Salona geldiğinizde giriş QR'ını okutabilirsiniz.`);
-    renderMemberArea();
-  };
-
-  window.quickDemoLogin = function (memberId) {
-    const m = ApexStore.getState().members.find((x) => x.id === memberId);
-    if (!m) return;
-    setSessionMemberId(m.id);
-    const gateResultBox = document.getElementById("member-gate-result");
-    if (gateResultBox) {
-      gateResultBox.classList.add("hidden");
-      gateResultBox.innerHTML = "";
-    }
-    showToast(`${m.name} hesabına giriş yapıldı. Şimdi kapı QR kodunu okutabilirsiniz.`);
     renderMemberArea();
   };
 

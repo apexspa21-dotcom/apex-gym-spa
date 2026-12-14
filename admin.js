@@ -19,6 +19,24 @@
   let posCart = [];
   let dismissedGateEventId = null;
   let pendingDeleteMemberId = null;
+  let pendingDeleteStaffId = null;
+
+  const ROLE_META = {
+    admin: { label: "👑 Yönetici", cls: "badge-gold", desc: "Tam Yetki" },
+    reception: { label: "🖥️ Resepsiyon", cls: "badge-teal", desc: "Operasyonel Yetki" },
+    bar: { label: "🥤 Vitamin Bar", cls: "badge-accent", desc: "Sadece Bar POS" }
+  };
+
+  function roleBadge(role) {
+    const meta = ROLE_META[role] || ROLE_META.reception;
+    return `<span class="badge ${meta.cls}">${meta.label}</span>`;
+  }
+
+  function allowedTabsForRole(role) {
+    if (role === "admin") return ["members", "pos", "appointments", "logs", "staff"];
+    if (role === "bar") return ["pos"];
+    return ["members", "pos", "appointments", "logs"];
+  }
 
   /* =========================================================
      PERSONEL OTURUM & ROL YÖNETİMİ
@@ -26,7 +44,18 @@
   function getStaffSession() {
     try {
       const raw = sessionStorage.getItem(STAFF_SESSION_KEY);
-      return raw ? JSON.parse(raw) : null;
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed) return null;
+      // Sync live against store (handles password/name/active changes or deactivation)
+      const live =
+        ApexStore.getState().staff.find((s) => s.id === parsed.id) ||
+        ApexStore.getState().staff.find((s) => s.username === parsed.username);
+      if (!live || !live.active) {
+        sessionStorage.removeItem(STAFF_SESSION_KEY);
+        return null;
+      }
+      return { id: live.id, username: live.username, displayName: live.displayName, role: live.role };
     } catch (e) {
       return null;
     }
@@ -61,16 +90,37 @@
     dashView.classList.remove("hidden");
     topInfo.classList.remove("hidden");
 
-    const roleBadge = document.getElementById("staff-role-badge");
+    const meta = ROLE_META[staff.role] || ROLE_META.reception;
+    const roleBadgeEl = document.getElementById("staff-role-badge");
     const nameLbl = document.getElementById("staff-name-label");
-    roleBadge.textContent = staff.role === "admin" ? "👑 Yönetici" : "🖥️ Resepsiyon";
-    roleBadge.className = "badge " + (staff.role === "admin" ? "badge-gold" : "badge-teal");
+    roleBadgeEl.textContent = meta.label;
+    roleBadgeEl.className = "badge " + meta.cls;
     nameLbl.textContent = staff.displayName;
 
-    const adminControls = document.getElementById("admin-only-backup-controls");
-    if (adminControls) adminControls.classList.toggle("hidden", staff.role !== "admin");
+    // Role-based UI visibility
+    const allowed = allowedTabsForRole(staff.role);
+    const isBarOnly = staff.role === "bar";
+    document.querySelectorAll(".crm-tab").forEach((btn) => {
+      btn.classList.toggle("hidden", !allowed.includes(btn.dataset.crm));
+    });
 
-    renderCrmAll();
+    const adminBackupControls = document.getElementById("admin-only-backup-controls");
+    if (adminBackupControls) adminBackupControls.classList.toggle("hidden", staff.role !== "admin");
+    const newMemberBtn = document.getElementById("btn-new-member-top");
+    if (newMemberBtn) newMemberBtn.classList.toggle("hidden", isBarOnly);
+    const scannerForm = document.getElementById("crm-quick-scanner-form");
+    if (scannerForm) scannerForm.classList.toggle("hidden", isBarOnly);
+    const kpiGrid = document.getElementById("crm-kpis");
+    if (kpiGrid) kpiGrid.classList.toggle("hidden", isBarOnly);
+    if (isBarOnly) {
+      const gateBox = document.getElementById("crm-gate-welcome");
+      if (gateBox) gateBox.classList.add("hidden");
+    }
+
+    if (!allowed.includes(currentCrmTab)) {
+      currentCrmTab = allowed[0];
+    }
+    setCrmTab(currentCrmTab);
   }
 
   window.handleStaffLogin = function (e) {
@@ -88,20 +138,10 @@
     renderAuthGate();
   };
 
-  window.quickStaffLogin = function (username, password) {
-    const res = ApexStore.authenticateStaff(username, password);
-    if (!res.ok) {
-      showToast(res.message, true);
-      return;
-    }
-    setStaffSession(res.staff);
-    showToast(`${res.staff.displayName} olarak giriş yapıldı.`);
-    renderAuthGate();
-  };
-
   window.logoutStaff = function () {
     setStaffSession(null);
     posCart = [];
+    pendingDeleteStaffId = null;
     closeModal();
     showToast("Yetkili oturumu güvenli şekilde kapatıldı.");
     renderAuthGate();
@@ -111,12 +151,18 @@
      SEKMELER & HIZLI TURNİKE / QR ÇUBUĞU
      ========================================================= */
   window.setCrmTab = function (tab) {
-    currentCrmTab = tab;
-    ["members", "pos", "appointments", "logs"].forEach((t) => {
-      document.getElementById("crm-panel-" + t).classList.toggle("hidden", t !== tab);
+    const staff = getStaffSession();
+    if (!staff) return;
+    const allowed = allowedTabsForRole(staff.role);
+    const targetTab = allowed.includes(tab) ? tab : allowed[0];
+    currentCrmTab = targetTab;
+
+    ["members", "pos", "appointments", "logs", "staff"].forEach((t) => {
+      const el = document.getElementById("crm-panel-" + t);
+      if (el) el.classList.toggle("hidden", t !== targetTab);
     });
     document.querySelectorAll(".crm-tab").forEach((btn) => {
-      btn.classList.toggle("active", btn.dataset.crm === tab);
+      btn.classList.toggle("active", btn.dataset.crm === targetTab);
     });
     renderCrmAll();
   };
@@ -214,13 +260,19 @@
      CRM RENDER
      ========================================================= */
   function renderCrmAll() {
-    if (!getStaffSession()) return;
-    renderCrmGateWelcome();
-    renderKpis();
-    renderMembersTable();
+    const staff = getStaffSession();
+    if (!staff) return;
+    if (staff.role !== "bar") {
+      renderCrmGateWelcome();
+      renderKpis();
+      renderMembersTable();
+      renderAppointmentsView();
+      renderLogsView();
+    }
     renderPosView();
-    renderAppointmentsView();
-    renderLogsView();
+    if (staff.role === "admin") {
+      renderStaffView();
+    }
   }
 
   function renderKpis() {
@@ -1215,13 +1267,269 @@
   };
 
   /* =========================================================
+     PERSONEL & YETKİ YÖNETİMİ (SADECE YÖNETİCİ)
+     ========================================================= */
+  window.renderStaffView = function () {
+    if (!isAdminRole()) return;
+    const s = ApexStore.getState();
+    const me = getStaffSession();
+    const q = ApexStore.trLower((document.getElementById("staff-search") || {}).value || "");
+    const filter = (document.getElementById("staff-role-filter") || {}).value || "all";
+
+    const totalCount = s.staff.length;
+    const activeAdmins = s.staff.filter((x) => x.role === "admin" && x.active).length;
+    const activeOps = s.staff.filter((x) => x.role !== "admin" && x.active).length;
+    const inactiveCount = s.staff.filter((x) => !x.active).length;
+
+    const strip = document.getElementById("staff-summary-strip");
+    if (strip) {
+      strip.innerHTML = `
+        <div class="occ-card">
+          <div class="muted" style="font-size:11px;">Toplam Personel</div>
+          <strong class="tabular" style="font-size:20px;">${totalCount}</strong>
+        </div>
+        <div class="occ-card">
+          <div class="muted" style="font-size:11px;">Aktif Yönetici</div>
+          <strong class="tabular" style="font-size:20px; color:var(--gold);">${activeAdmins}</strong>
+        </div>
+        <div class="occ-card">
+          <div class="muted" style="font-size:11px;">Aktif Resepsiyon &amp; Bar</div>
+          <strong class="tabular" style="font-size:20px; color:var(--teal);">${activeOps}</strong>
+        </div>
+        <div class="occ-card">
+          <div class="muted" style="font-size:11px;">Pasif Hesap</div>
+          <strong class="tabular" style="font-size:20px; color:${inactiveCount > 0 ? "var(--danger)" : "var(--text-muted)"};">${inactiveCount}</strong>
+        </div>
+      `;
+    }
+
+    const rows = s.staff
+      .filter((st) => ApexStore.trLower(`${st.displayName} ${st.username} ${st.phone}`).includes(q))
+      .filter((st) => {
+        if (filter === "inactive") return !st.active;
+        if (filter === "admin" || filter === "reception" || filter === "bar") return st.role === filter;
+        return true;
+      });
+
+    const tbody = document.getElementById("crm-staff-tbody");
+    if (!tbody) return;
+
+    if (!rows.length) {
+      tbody.innerHTML = '<tr><td colspan="5" class="muted" style="text-align:center; padding:22px;">Eşleşen personel bulunamadı.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = rows
+      .map((st) => {
+        const isSelf = me && me.id === st.id;
+        const statusHtml = st.active
+          ? '<span class="badge badge-success">Aktif</span>'
+          : '<span class="badge badge-danger">Pasif (Giriş Kapalı)</span>';
+        const delLabel = pendingDeleteStaffId === st.id ? "Silmeyi Onayla?" : "Sil";
+
+        return `
+          <tr>
+            <td>
+              <strong>${esc(st.displayName)}</strong> ${isSelf ? '<span class="badge badge-accent" style="margin-left:4px;">Siz</span>' : ""}
+              <div class="muted" style="font-size:11.5px;">${esc(st.phone || "Telefon kayıtlı değil")} • Kayıt: ${esc(st.createdAt)}</div>
+            </td>
+            <td><code style="background:var(--accent-soft); color:var(--accent-bright); padding:2px 7px; border-radius:6px; font-size:12px;">${esc(st.username)}</code></td>
+            <td>${roleBadge(st.role)}</td>
+            <td>
+              <div>${statusHtml}</div>
+              <div class="muted" style="font-size:11px; margin-top:3px;">Son giriş: ${esc(st.lastLogin)}</div>
+            </td>
+            <td style="text-align:right; white-space:nowrap;">
+              <button class="btn btn-sm btn-primary" onclick="openEditStaffModal('${esc(st.id)}')">Düzenle / Şifre</button>
+              <button class="btn btn-sm" onclick="toggleStaffStatus('${esc(st.id)}')" ${isSelf ? "disabled" : ""}>${st.active ? "Pasife Al" : "Aktifleştir"}</button>
+              <button class="btn btn-sm btn-danger" onclick="requestDeleteStaff('${esc(st.id)}')" ${isSelf ? "disabled" : ""}>${delLabel}</button>
+            </td>
+          </tr>
+        `;
+      })
+      .join("");
+  };
+
+  window.openNewStaffModal = function () {
+    if (!isAdminRole()) return;
+    openModal(`
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <h3>Yeni Personel / Yetkili Ekle</h3>
+        <button class="btn btn-sm" onclick="closeModal()">Kapat</button>
+      </div>
+      <form class="form-grid" onsubmit="submitNewStaff(event)">
+        <div class="field">
+          <label>Ad Soyad</label>
+          <input id="ns-name" class="input" required placeholder="Örn: Ayşe Demir" />
+        </div>
+        <div class="field">
+          <label>Telefon (Opsiyonel)</label>
+          <input id="ns-phone" class="input" placeholder="05XX XXX XX XX" />
+        </div>
+        <div class="field">
+          <label>Kullanıcı Adı</label>
+          <input id="ns-username" class="input" required placeholder="Örn: ayse.resepsiyon" autocomplete="off" />
+        </div>
+        <div class="field">
+          <label>Giriş Şifresi (En az 4 karakter)</label>
+          <input id="ns-password" type="password" class="input" required minlength="4" placeholder="••••••••" autocomplete="new-password" />
+        </div>
+        <div class="field full">
+          <label>Yetki Rolü</label>
+          <select id="ns-role" class="select">
+            <option value="reception">🖥️ Resepsiyon (Turnike, Üye, Randevu &amp; POS)</option>
+            <option value="bar">🥤 Vitamin Bar / Kafe (Sadece Bar POS)</option>
+            <option value="admin">👑 Yönetici (Tam Yetki — Personel &amp; Silme Dahil)</option>
+          </select>
+        </div>
+        <div class="field full" style="margin-top:6px;">
+          <button type="submit" class="btn btn-primary" style="width:100%;">Personel Hesabını Oluştur</button>
+        </div>
+      </form>
+    `);
+  };
+
+  window.submitNewStaff = function (e) {
+    e.preventDefault();
+    if (!isAdminRole()) return;
+    const res = ApexStore.addStaff({
+      displayName: document.getElementById("ns-name").value,
+      phone: document.getElementById("ns-phone").value,
+      username: document.getElementById("ns-username").value,
+      password: document.getElementById("ns-password").value,
+      role: document.getElementById("ns-role").value
+    });
+    if (!res.ok) {
+      showToast(res.message, true);
+      return;
+    }
+    closeModal();
+    showToast(`${res.staff.displayName} (${res.staff.username}) personel olarak eklendi!`);
+    renderStaffView();
+  };
+
+  window.openEditStaffModal = function (staffId) {
+    if (!isAdminRole()) return;
+    const st = ApexStore.getStaffById(staffId);
+    if (!st) return;
+    const me = getStaffSession();
+    const isSelf = me && me.id === st.id;
+
+    openModal(`
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <div>
+          <h3>Personeli Düzenle ${isSelf ? "(Kendi Hesabınız)" : ""}</h3>
+          <div class="muted" style="font-size:12px;">Son giriş: ${esc(st.lastLogin)}</div>
+        </div>
+        <button class="btn btn-sm" onclick="closeModal()">Kapat</button>
+      </div>
+      <form class="form-grid" onsubmit="submitEditStaff(event, '${esc(st.id)}')">
+        <div class="field">
+          <label>Ad Soyad</label>
+          <input id="es-name" class="input" required value="${esc(st.displayName)}" />
+        </div>
+        <div class="field">
+          <label>Telefon</label>
+          <input id="es-phone" class="input" value="${esc(st.phone)}" placeholder="05XX XXX XX XX" />
+        </div>
+        <div class="field">
+          <label>Kullanıcı Adı</label>
+          <input id="es-username" class="input" required value="${esc(st.username)}" />
+        </div>
+        <div class="field">
+          <label>Yetki Rolü</label>
+          <select id="es-role" class="select" ${isSelf ? "disabled" : ""}>
+            <option value="admin" ${st.role === "admin" ? "selected" : ""}>👑 Yönetici (Tam Yetki)</option>
+            <option value="reception" ${st.role === "reception" ? "selected" : ""}>🖥️ Resepsiyon (Operasyonel)</option>
+            <option value="bar" ${st.role === "bar" ? "selected" : ""}>🥤 Vitamin Bar / Kafe</option>
+          </select>
+        </div>
+        <div class="field full">
+          <label>Yeni Şifre (Değiştirmek istemiyorsanız boş bırakın)</label>
+          <input id="es-password" type="password" class="input" minlength="4" placeholder="Yeni şifre belirle..." autocomplete="new-password" />
+        </div>
+        <div class="field full" style="margin-top:6px;">
+          <button type="submit" class="btn btn-primary" style="width:100%;">Değişiklikleri Kaydet</button>
+        </div>
+      </form>
+    `);
+  };
+
+  window.submitEditStaff = function (e, staffId) {
+    e.preventDefault();
+    if (!isAdminRole()) return;
+    const me = getStaffSession();
+    const res = ApexStore.updateStaff(
+      staffId,
+      {
+        displayName: document.getElementById("es-name").value,
+        phone: document.getElementById("es-phone").value,
+        username: document.getElementById("es-username").value,
+        role: document.getElementById("es-role").value,
+        password: document.getElementById("es-password").value
+      },
+      me && me.id
+    );
+    if (!res.ok) {
+      showToast(res.message, true);
+      return;
+    }
+    if (me && me.id === staffId) {
+      setStaffSession({
+        id: res.staff.id,
+        username: res.staff.username,
+        displayName: res.staff.displayName,
+        role: res.staff.role
+      });
+      document.getElementById("staff-name-label").textContent = res.staff.displayName;
+    }
+    closeModal();
+    showToast(`${res.staff.displayName} bilgileri güncellendi.`);
+    renderStaffView();
+  };
+
+  window.toggleStaffStatus = function (staffId) {
+    if (!isAdminRole()) return;
+    const me = getStaffSession();
+    const res = ApexStore.toggleStaffActive(staffId, me && me.id);
+    if (!res.ok) {
+      showToast(res.message, true);
+      return;
+    }
+    pendingDeleteStaffId = null;
+    showToast(
+      res.staff.active
+        ? `${res.staff.displayName} tekrar aktifleştirildi.`
+        : `${res.staff.displayName} pasife alındı (artık giriş yapamaz).`
+    );
+    renderStaffView();
+  };
+
+  window.requestDeleteStaff = function (staffId) {
+    if (!isAdminRole()) return;
+    if (pendingDeleteStaffId !== staffId) {
+      pendingDeleteStaffId = staffId;
+      renderStaffView();
+      return;
+    }
+    const me = getStaffSession();
+    const res = ApexStore.deleteStaff(staffId, me && me.id);
+    pendingDeleteStaffId = null;
+    if (!res.ok) {
+      showToast(res.message, true);
+      renderStaffView();
+      return;
+    }
+    showToast(`${res.staff.displayName} personel listesinden silindi.`);
+    renderStaffView();
+  };
+
+  /* =========================================================
      BAŞLATMA & CANLI SEKMELER ARASI SENKRON
      ========================================================= */
   ApexStore.onSync(function () {
     dismissedGateEventId = null;
-    if (getStaffSession()) {
-      renderCrmAll();
-    }
+    renderAuthGate();
   });
 
   document.addEventListener("DOMContentLoaded", function () {
