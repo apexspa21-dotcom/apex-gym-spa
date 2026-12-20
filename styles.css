@@ -1141,30 +1141,6 @@ tr:hover td { background: rgba(148, 163, 184, 0.045); }
   background: rgba(13, 148, 136, 0.86);
 }
 
-.video-error-box {
-  width: 100%;
-  padding: 36px 22px;
-  text-align: center;
-  color: #e2e8f0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-}
-
-.video-error-box strong {
-  color: #f8fafc;
-  font-size: 15px;
-}
-
-.video-error-box .muted {
-  color: #94a3b8;
-  font-size: 12.5px;
-  max-width: 440px;
-  line-height: 1.5;
-}
-
 .video-playlist {
   display: grid;
   gap: 10px;
