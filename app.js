@@ -230,6 +230,7 @@
      ========================================================= */
   window.handleUnifiedLogin = function (e) {
     e.preventDefault();
+    if (typeof ApexStore.reloadFromStorage === "function") ApexStore.reloadFromStorage();
     const idVal = document.getElementById("ul-identifier").value;
     const secretVal = document.getElementById("ul-secret").value;
     const res = ApexStore.authenticateUnified(idVal, secretVal);
@@ -239,6 +240,12 @@
     }
     saveSession(res);
     e.target.reset();
+    const mSearch = document.getElementById("crm-member-search");
+    const mFilter = document.getElementById("crm-member-filter");
+    const sSearch = document.getElementById("staff-search");
+    if (mSearch) mSearch.value = "";
+    if (mFilter) mFilter.value = "all";
+    if (sSearch) sSearch.value = "";
     const gateRes = document.getElementById("member-gate-result");
     if (gateRes) {
       gateRes.classList.add("hidden");
@@ -1977,7 +1984,7 @@
     } else if (resolved.kind === "iframe") {
       playerHtml = `
         <div class="video-embed-wrap ${orientCls}">
-          <iframe id="web-active-iframe" data-provider="${esc(resolved.provider)}" src="${esc(resolved.src)}" title="${esc(active.title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe>
+          <iframe id="web-active-iframe" data-provider="${esc(resolved.provider)}" src="${esc(resolved.src)}" title="${esc(active.title || active.category || "The Apex Salon Videosu")}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe>
         </div>
       `;
     } else {
@@ -2004,8 +2011,8 @@
                 <div style="display:flex; align-items:center; gap:10px; min-width:0;">
                   <span class="video-play-pill">${v.id === active.id ? "▶" : i + 1}</span>
                   <div style="min-width:0;">
-                    <div style="font-weight:700; font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(v.title)}</div>
-                    <div class="muted" style="font-size:11.5px;">${esc(v.category)}</div>
+                    <div style="font-weight:700; font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(v.title || v.category || `Video ${i + 1}`)}</div>
+                    ${v.title ? `<div class="muted" style="font-size:11.5px;">${esc(v.category)}</div>` : ""}
                   </div>
                 </div>
                 ${v.id === active.id ? '<span class="badge badge-success">Oynatılıyor</span>' : ""}
@@ -2026,10 +2033,10 @@
           </div>
           <div class="video-theater-meta">
             <div>
-              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; ${active.title || active.description ? "margin-bottom:6px;" : ""}">
                 <span class="badge badge-accent">${esc(active.category)}</span>
               </div>
-              <h3 style="margin-bottom:4px;">${esc(active.title)}</h3>
+              ${active.title ? `<h3 style="margin-bottom:4px;">${esc(active.title)}</h3>` : ""}
               ${active.description ? `<p class="muted" style="font-size:13px; margin:0;">${esc(active.description)}</p>` : ""}
             </div>
             <div class="video-theater-actions">
@@ -2084,7 +2091,7 @@
     if (!hasPlayable) {
       mediaHtml = '<div class="muted" style="padding:28px; text-align:center;">Video kaynağı bulunamadı.</div>';
     } else if (resolved.kind === "iframe") {
-      mediaHtml = `<div class="video-embed-wrap ${orientCls}" style="border-radius:12px; overflow:hidden;"><iframe id="cinema-active-iframe" data-provider="${esc(resolved.provider)}" src="${esc(resolved.src)}" title="${esc(v.title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`;
+      mediaHtml = `<div class="video-embed-wrap ${orientCls}" style="border-radius:12px; overflow:hidden;"><iframe id="cinema-active-iframe" data-provider="${esc(resolved.provider)}" src="${esc(resolved.src)}" title="${esc(v.title || v.category || "The Apex Salon Videosu")}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`;
     } else {
       mediaHtml = `<video id="cinema-active-video" class="video-native-player ${orientCls}" style="border-radius:12px; max-height:${isPortrait ? "76vh" : "70vh"}; ${nativeAspect}" autoplay muted loop playsinline controls preload="auto"><source src="${esc(resolved.src)}" type="${esc(resolved.mime || "video/mp4")}" /></video>`;
     }
@@ -2093,7 +2100,7 @@
       <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
         <div>
           <div class="eyebrow">${esc(v.category)}</div>
-          <h3>${esc(v.title)}</h3>
+          ${v.title ? `<h3>${esc(v.title)}</h3>` : ""}
         </div>
         <div style="display:flex; gap:8px; align-items:center;">
           ${hasPlayable ? `<button type="button" id="cinema-sound-btn" class="btn btn-sm" onclick="toggleCinemaVideoSound()">🔊 Sesi Aç</button>` : ""}
@@ -2207,7 +2214,8 @@
         const metaEl = document.getElementById("vid-file-meta");
         if (metaEl) metaEl.textContent = "MP4, WebM veya MOV dosyanız hiçbir kalite kaybı olmadan doğrudan oynatılır.";
         const orientLabel = getVideoOrientation(res.video) === "portrait" ? "dikey" : "yatay";
-        showToast(`"${res.video.title}" (${orientLabel}, orijinal kalite) ana sayfada yayınlandı!`);
+        const toastTitle = res.video.title ? `"${res.video.title}"` : "Video";
+        showToast(`${toastTitle} (${orientLabel}, orijinal kalite) ana sayfada yayınlandı!`);
         renderCrmAll();
         renderWebVideos();
       } catch (err) {
@@ -2245,7 +2253,8 @@
     activeWebVideoId = res.video.id;
     e.target.reset();
     const orientLabel = getVideoOrientation(res.video) === "portrait" ? "dikey" : "yatay";
-    showToast(`"${res.video.title}" (${orientLabel}) ana sayfa video vitrinine eklendi!`);
+    const toastTitle = res.video.title ? `"${res.video.title}"` : "Video";
+    showToast(`${toastTitle} (${orientLabel}) ana sayfa video vitrinine eklendi!`);
     renderCrmAll();
     renderWebVideos();
   };
@@ -2281,7 +2290,7 @@
                 ${orientationBadgeHtml(v)}
                 ${srcBadge}
               </div>
-              <strong style="font-size:14.5px;">${esc(v.title)}</strong>
+              <strong style="font-size:14.5px;">${esc(v.title || v.fileName || v.category || `Salon Videosu #${idx + 1}`)}</strong>
               ${v.description ? `<div class="muted" style="font-size:12px; margin-top:2px;">${esc(v.description)}</div>` : ""}
               <div class="muted" style="font-size:11.5px; margin-top:4px;">
                 ${esc(formatVideoSpecLabel(v))} • Ekleyen: <strong>${esc(v.addedBy)}</strong> (${esc(v.createdAt)})
@@ -2335,7 +2344,8 @@
       await ApexVideoDB.deleteBlob(res.video.id);
     }
     if (activeWebVideoId === videoId) activeWebVideoId = null;
-    showToast(`"${res.video.title}" silindi ve ana sayfadan kaldırıldı.`);
+    const delTitle = res.video && res.video.title ? `"${res.video.title}"` : "Video";
+    showToast(`${delTitle} silindi ve ana sayfadan kaldırıldı.`);
     renderCrmAll();
     renderWebVideos();
   };

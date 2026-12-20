@@ -1,4 +1,4 @@
-const CACHE_VERSION = "the-apex-spa-v6";
+const CACHE_VERSION = "the-apex-spa-v8";
 const PRECACHE_ASSETS = [
   "./",
   "./index.html",

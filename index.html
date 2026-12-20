@@ -584,7 +584,7 @@
           <strong style="font-size:13.5px;">Hızlı Giriş / Çıkış:</strong>
         </div>
         <div style="display:flex; gap:8px; flex:1; max-width:680px; flex-wrap:wrap;">
-          <input id="quick-scan-input" class="input" style="flex:1; min-width:170px;" placeholder="Üye kodu (APX-1001), QR, isim veya tel..." />
+          <input id="quick-scan-input" type="search" autocomplete="off" spellcheck="false" class="input" style="flex:1; min-width:170px;" placeholder="Üye kodu (APX-1001), QR, isim veya tel..." />
           <select id="quick-scan-area" class="select" style="width:155px;">
             <option value="Spor Salonu">Spor Salonu</option>
             <option value="Spa & Havuz">Spa &amp; Havuz</option>
@@ -617,7 +617,7 @@
           <section id="crm-panel-members" class="card">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:14px;">
               <div style="display:flex; gap:10px; flex-wrap:wrap; flex:1;">
-                <input id="crm-member-search" class="input" style="max-width:250px;" placeholder="Üye adı, telefon veya QR kod..." oninput="renderMembersTable()" />
+                <input id="crm-member-search" type="search" autocomplete="off" spellcheck="false" class="input" style="max-width:250px;" placeholder="Üye adı, telefon veya QR kod..." oninput="renderMembersTable()" />
                 <select id="crm-member-filter" class="select" style="max-width:230px;" onchange="renderMembersTable()">
                   <option value="all">Tüm Üyeler</option>
                   <option value="inside">🟢 Şu An Salonda Olanlar</option>
@@ -810,8 +810,8 @@
 
               <form id="crm-video-form" class="form-grid" onsubmit="handleAddSalonVideo(event)">
                 <div class="field">
-                  <label for="vid-title">Video Başlığı</label>
-                  <input id="vid-title" class="input" required placeholder="Örn: Technogym Antrenman Alanı Turu" />
+                  <label for="vid-title">Video Başlığı (Opsiyonel)</label>
+                  <input id="vid-title" class="input" placeholder="İsterseniz boş bırakabilirsiniz" />
                 </div>
                 <div class="field">
                   <label for="vid-category">Bölüm / Kategori</label>
@@ -879,7 +879,7 @@
               </div>
               <div id="staff-summary-strip" class="occupancy-grid" style="margin-top:0; margin-bottom:16px;"></div>
               <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
-                <input id="staff-search" class="input" style="max-width:250px;" placeholder="Personel adı, kullanıcı adı, tel..." oninput="renderStaffView()" />
+                <input id="staff-search" type="search" autocomplete="off" spellcheck="false" class="input" style="max-width:250px;" placeholder="Personel adı, kullanıcı adı, tel..." oninput="renderStaffView()" />
                 <select id="staff-role-filter" class="select" style="max-width:220px;" onchange="renderStaffView()">
                   <option value="all">Tüm Personel</option><option value="admin">👑 Sadece Yöneticiler</option><option value="reception">🖥️ Sadece Resepsiyon</option><option value="bar">🥤 Sadece Vitamin Bar</option><option value="inactive">Pasif Hesaplar</option>
                 </select>

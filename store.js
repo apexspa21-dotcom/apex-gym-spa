@@ -569,10 +569,10 @@
     parsed.staff = rawStaff.length && hasActiveAdmin ? rawStaff : createDefaultStaff();
     parsed.videos = Array.isArray(parsed.videos)
       ? parsed.videos
-          .filter((v) => v && v.id && v.title)
+          .filter((v) => v && v.id)
           .map((v) => ({
             id: String(v.id),
-            title: String(v.title).trim(),
+            title: String(v.title || "").trim(),
             category: String(v.category || "Spor Salonu").trim(),
             description: String(v.description || "").trim(),
             sourceType: ["file", "url", "youtube", "vimeo"].includes(v.sourceType) ? v.sourceType : "url",
@@ -613,10 +613,12 @@
 
   let state = loadState();
   const syncListeners = [];
+  const syncChannel = typeof BroadcastChannel === "function" ? new BroadcastChannel("apex_gym1_sync_v1") : null;
 
   function save() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if (syncChannel) syncChannel.postMessage({ type: "sync", ts: Date.now() });
     } catch (err) {}
   }
 
@@ -630,9 +632,22 @@
     return state;
   }
 
+  if (syncChannel) {
+    syncChannel.onmessage = function (e) {
+      if (e && e.data && e.data.type === "sync") reloadFromStorage();
+    };
+  }
+
   if (typeof global.addEventListener === "function") {
     global.addEventListener("storage", function (e) {
-      if (e.key === STORAGE_KEY) reloadFromStorage();
+      if (!e.key || e.key === STORAGE_KEY) reloadFromStorage();
+    });
+    global.addEventListener("focus", reloadFromStorage);
+    global.addEventListener("pageshow", reloadFromStorage);
+  }
+  if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+    document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState === "visible") reloadFromStorage();
     });
   }
 
@@ -699,6 +714,7 @@
     onSync(callback) {
       if (typeof callback === "function") syncListeners.push(callback);
     },
+    reloadFromStorage,
     todayISO,
     daysRemaining,
     formatDateTR,
@@ -1603,10 +1619,6 @@
       const category = String(payload.category || "Spor Salonu").trim();
       const description = String(payload.description || "").trim();
       const posterUrl = String(payload.posterUrl || "").trim();
-
-      if (title.length < 2) {
-        return { ok: false, message: "Video için en az 2 karakterlik bir başlık girin." };
-      }
 
       const id = payload.id || uid("vid");
       let sourceType = payload.sourceType || "url";
