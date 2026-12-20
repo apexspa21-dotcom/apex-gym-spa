@@ -469,7 +469,8 @@
       ],
       dailyCheckInBase: 36,
       lastGateEvent: null,
-      staff: createDefaultStaff()
+      staff: createDefaultStaff(),
+      videos: []
     };
   }
 
@@ -566,6 +567,35 @@
     const rawStaff = Array.isArray(parsed.staff) ? parsed.staff.map(normalizeStaff).filter((s) => s.username) : [];
     const hasActiveAdmin = rawStaff.some((s) => s.role === "admin" && s.active);
     parsed.staff = rawStaff.length && hasActiveAdmin ? rawStaff : createDefaultStaff();
+    parsed.videos = Array.isArray(parsed.videos)
+      ? parsed.videos
+          .filter((v) => v && v.id && v.title)
+          .map((v) => ({
+            id: String(v.id),
+            title: String(v.title).trim(),
+            category: String(v.category || "Spor Salonu").trim(),
+            description: String(v.description || "").trim(),
+            sourceType: ["file", "url", "youtube", "vimeo"].includes(v.sourceType) ? v.sourceType : "url",
+            url: String(v.url || "").trim(),
+            embedUrl: String(v.embedUrl || "").trim(),
+            posterUrl: String(v.posterUrl || "").trim(),
+            mimeType: String(v.mimeType || "video/mp4"),
+            fileName: String(v.fileName || ""),
+            sizeBytes: Math.max(0, Number(v.sizeBytes) || 0),
+            width: Math.max(0, Number(v.width) || 0),
+            height: Math.max(0, Number(v.height) || 0),
+            orientation:
+              v.orientation === "portrait" || v.orientation === "landscape"
+                ? v.orientation
+                : Number(v.height) > Number(v.width) && Number(v.width) > 0
+                ? "portrait"
+                : "landscape",
+            duration: Math.max(0, Number(v.duration) || 0),
+            addedBy: String(v.addedBy || "Yetkili"),
+            addedRole: String(v.addedRole || "reception"),
+            createdAt: String(v.createdAt || formatDateTR(todayISO()))
+          }))
+      : [];
     return parsed;
   }
 
@@ -1522,6 +1552,155 @@
         insideGymCount: insideMembers.filter((m) => m.insideArea === "Spor Salonu").length,
         insideSpaCount: insideMembers.filter((m) => m.insideArea === "Spa & Havuz").length
       };
+    },
+
+    /* ---------- SALON VİDEOLARI (ORİJİNAL KALİTE) ---------- */
+    parseVideoUrl(rawUrl) {
+      const clean = String(rawUrl || "").trim();
+      if (!clean) return null;
+
+      // YouTube watch / short / live / embed
+      const ytMatch = clean.match(
+        /(?:youtube\.com\/(?:watch\?.*v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/
+      );
+      if (ytMatch) {
+        const vidId = ytMatch[1];
+        const isShort = /youtube\.com\/shorts\//i.test(clean);
+        return {
+          sourceType: "youtube",
+          url: clean,
+          orientation: isShort ? "portrait" : "landscape",
+          embedUrl: `https://www.youtube.com/embed/${vidId}?rel=0&modestbranding=1&playsinline=1&autoplay=1&mute=1&loop=1&playlist=${vidId}&enablejsapi=1`
+        };
+      }
+
+      // Vimeo
+      const vimeoMatch = clean.match(/vimeo\.com\/(?:video\/)?(\d+)/);
+      if (vimeoMatch) {
+        return {
+          sourceType: "vimeo",
+          url: clean,
+          orientation: "landscape",
+          embedUrl: `https://player.vimeo.com/video/${vimeoMatch[1]}?title=0&byline=0&portrait=0&autoplay=1&muted=1&loop=1&playsinline=1&dnt=1`
+        };
+      }
+
+      // Direct video file URL (https://..., http://..., or relative ./assets/...)
+      if (/^(https?:\/\/|\.\/|\/|assets\/)/i.test(clean)) {
+        return {
+          sourceType: "url",
+          url: clean,
+          orientation: "",
+          embedUrl: ""
+        };
+      }
+
+      return null;
+    },
+
+    addVideo(payload) {
+      const title = String(payload.title || "").trim();
+      const category = String(payload.category || "Spor Salonu").trim();
+      const description = String(payload.description || "").trim();
+      const posterUrl = String(payload.posterUrl || "").trim();
+
+      if (title.length < 2) {
+        return { ok: false, message: "Video için en az 2 karakterlik bir başlık girin." };
+      }
+
+      const id = payload.id || uid("vid");
+      let sourceType = payload.sourceType || "url";
+      let url = String(payload.url || "").trim();
+      let embedUrl = String(payload.embedUrl || "").trim();
+      let parsedOrientation = "";
+
+      if (sourceType !== "file") {
+        const parsed = this.parseVideoUrl(url);
+        if (!parsed) {
+          return {
+            ok: false,
+            message: "Geçerli bir MP4/WebM/MOV bağlantısı veya YouTube / Vimeo linki girin."
+          };
+        }
+        sourceType = parsed.sourceType;
+        url = parsed.url;
+        embedUrl = parsed.embedUrl;
+        parsedOrientation = parsed.orientation || "";
+      }
+
+      const width = Math.max(0, Number(payload.width) || 0);
+      const height = Math.max(0, Number(payload.height) || 0);
+      let orientation =
+        payload.orientation === "portrait" || payload.orientation === "landscape"
+          ? payload.orientation
+          : "";
+      if (!orientation) {
+        if (width > 0 && height > 0) {
+          orientation = height > width ? "portrait" : "landscape";
+        } else if (parsedOrientation) {
+          orientation = parsedOrientation;
+        } else {
+          orientation = "landscape";
+        }
+      }
+
+      const video = {
+        id,
+        title,
+        category,
+        description,
+        sourceType,
+        url,
+        embedUrl,
+        posterUrl,
+        mimeType: String(payload.mimeType || "video/mp4"),
+        fileName: String(payload.fileName || ""),
+        sizeBytes: Math.max(0, Number(payload.sizeBytes) || 0),
+        width,
+        height,
+        orientation,
+        duration: Math.max(0, Number(payload.duration) || 0),
+        addedBy: String(payload.addedBy || "Yetkili"),
+        addedRole: String(payload.addedRole || "reception"),
+        createdAt: nowStampStr()
+      };
+
+      state.videos.unshift(video);
+      save();
+      return { ok: true, video };
+    },
+
+    updateVideoDimensions(videoId, width, height) {
+      const v = state.videos.find((x) => x.id === videoId);
+      const w = Math.max(0, Math.round(Number(width) || 0));
+      const h = Math.max(0, Math.round(Number(height) || 0));
+      if (!v || !w || !h) return null;
+      const nextOrientation = h > w ? "portrait" : "landscape";
+      if (v.width === w && v.height === h && v.orientation === nextOrientation) return v;
+      v.width = w;
+      v.height = h;
+      v.orientation = nextOrientation;
+      save();
+      return v;
+    },
+
+    deleteVideo(videoId) {
+      const idx = state.videos.findIndex((v) => v.id === videoId);
+      if (idx === -1) return { ok: false, message: "Video bulunamadı." };
+      const [removed] = state.videos.splice(idx, 1);
+      save();
+      return { ok: true, video: removed };
+    },
+
+    moveVideo(videoId, delta) {
+      const idx = state.videos.findIndex((v) => v.id === videoId);
+      if (idx === -1) return false;
+      const targetIdx = idx + delta;
+      if (targetIdx < 0 || targetIdx >= state.videos.length) return false;
+      const item = state.videos.splice(idx, 1)[0];
+      state.videos.splice(targetIdx, 0, item);
+      save();
+      return true;
     }
   };
 

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://theapexspa.com/sitemap.xml

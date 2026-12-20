@@ -8,12 +8,60 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="The Apex" />
-  <meta name="description" content="The Apex Spa &amp; Fitness — Üyelik, Mobil QR Giriş-Çıkış, Online Randevu, Vitamin Bar ve Yönetim Platformu" />
-  <title>The Apex — Spa &amp; Fitness | Dijital Kulüp Platformu</title>
+  <meta name="description" content="The Apex Spa &amp; Fitness (theapexspa.com) — Diyarbakır Kayapınar Mövenpick Otel'de Spor Salonu, Açık Havuz, Spa, Masaj, Online Randevu ve Mobil QR Üye Platformu." />
+  <meta name="robots" content="index, follow" />
+  <title>The Apex — Spa &amp; Fitness | theapexspa.com</title>
+  <link rel="canonical" href="https://theapexspa.com/" />
+  <!-- Open Graph / WhatsApp / Instagram / Facebook -->
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="tr_TR" />
+  <meta property="og:site_name" content="The Apex — Spa &amp; Fitness" />
+  <meta property="og:url" content="https://theapexspa.com/" />
+  <meta property="og:title" content="The Apex — Spa &amp; Fitness | Diyarbakır" />
+  <meta property="og:description" content="Technogym spor salonu, açık havuz, sauna/hamam, masaj terapileri, online randevu ve mobil QR giriş-çıkış platformu." />
+  <meta property="og:image" content="https://theapexspa.com/assets/images/apex-hero-poster.jpg" />
+  <!-- Twitter / X -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="The Apex — Spa &amp; Fitness | theapexspa.com" />
+  <meta name="twitter:description" content="Mövenpick Otel Kayapınar / Diyarbakır — Spor Salonu, Açık Havuz, Spa ve Mobil QR Kulüp Platformu." />
+  <meta name="twitter:image" content="https://theapexspa.com/assets/images/apex-hero-poster.jpg" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png?v=2" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png?v=2" />
   <link rel="stylesheet" href="styles.css" />
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "HealthClub",
+      "name": "The Apex — Spa & Fitness",
+      "url": "https://theapexspa.com/",
+      "logo": "https://theapexspa.com/assets/icons/icon-512.png",
+      "image": "https://theapexspa.com/assets/images/apex-hero-poster.jpg",
+      "description": "Diyarbakır Kayapınar Mövenpick Otel bünyesinde Technogym spor salonu, açık havuz, sauna, hamam ve masaj terapileri.",
+      "address": {
+        "@type": "PostalAddress",
+        "streetAddress": "Mövenpick Otel, Kayapınar",
+        "addressLocality": "Diyarbakır",
+        "addressCountry": "TR"
+      },
+      "openingHoursSpecification": [
+        {
+          "@type": "OpeningHoursSpecification",
+          "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+          "opens": "08:00",
+          "closes": "22:00",
+          "description": "Spor Salonu"
+        },
+        {
+          "@type": "OpeningHoursSpecification",
+          "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+          "opens": "13:00",
+          "closes": "23:59",
+          "description": "Spa & Açık Havuz"
+        }
+      ]
+    }
+  </script>
 </head>
 <body>
   <!-- Üst Navigasyon -->
@@ -163,6 +211,20 @@
           <span class="muted" style="font-size:13px;">Büyütmek için fotoğraflara tıklayın</span>
         </div>
         <div id="bento-gallery" class="bento-gallery"></div>
+      </div>
+    </section>
+
+    <!-- Salon Videoları (Orijinal Kalite Vitrin) -->
+    <section id="web-videos-section" class="section" style="padding-top:10px;">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <div class="eyebrow">Tesis Video Vitrini</div>
+            <h2 class="section-title">Salonumuzdan Videolar</h2>
+          </div>
+          <span class="badge badge-teal">Orijinal Kalite • Kayıpsız Oynatma</span>
+        </div>
+        <div id="web-videos-stage"></div>
       </div>
     </section>
 
@@ -540,6 +602,7 @@
           <button class="sidebar-btn" data-crm="inside" onclick="setCrmTab('inside')"><span>🟢 İçeridekiler</span><span id="sb-inside-cnt" class="badge badge-success">0</span></button>
           <button class="sidebar-btn" data-crm="pos" onclick="setCrmTab('pos')"><span>🥤 Vitamin Bar POS</span></button>
           <button class="sidebar-btn" data-crm="appointments" onclick="setCrmTab('appointments')"><span>📅 Randevular</span><span id="sb-appts-cnt" class="badge badge-teal">0</span></button>
+          <button id="crm-tab-videos" class="sidebar-btn" data-crm="videos" onclick="setCrmTab('videos')"><span>🎬 Salon Videoları</span><span id="sb-videos-cnt" class="badge badge-indigo">0</span></button>
           <div class="sidebar-section-label">Yönetim</div>
           <button class="sidebar-btn" data-crm="logs" onclick="setCrmTab('logs')"><span>📊 Analitik &amp; Yedek</span></button>
           <button id="crm-tab-staff" class="sidebar-btn hidden" data-crm="staff" onclick="setCrmTab('staff')"><span>👑 Personel &amp; Yetkiler</span></button>
@@ -726,7 +789,82 @@
             </div>
           </section>
 
-          <!-- 6: Personel & Yetkiler (Yönetici Özel) -->
+          <!-- 6: Salon Videoları Yönetimi (Resepsiyon & Yönetici) -->
+          <section id="crm-panel-videos" class="hidden">
+            <div class="card card-accent" style="margin-bottom:18px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:14px;">
+                <div>
+                  <div class="eyebrow">Resepsiyon &amp; Yönetici • Orijinal Kalite</div>
+                  <h3>Ana Sayfa İçin Salon Videosu Ekle</h3>
+                </div>
+                <span class="badge badge-teal">Sıkıştırmasız • HD / 4K Destekli</span>
+              </div>
+
+              <div class="video-source-toggle" role="tablist">
+                <button type="button" class="video-src-btn active" data-vsrc="file" onclick="setVideoSourceMode('file')">📁 Cihazdan Video Yükle (MP4 / WebM / MOV)</button>
+                <button type="button" class="video-src-btn" data-vsrc="url" onclick="setVideoSourceMode('url')">🔗 Video Linki / YouTube / Vimeo</button>
+              </div>
+
+              <form id="crm-video-form" class="form-grid" onsubmit="handleAddSalonVideo(event)">
+                <div class="field">
+                  <label for="vid-title">Video Başlığı</label>
+                  <input id="vid-title" class="input" required placeholder="Örn: Technogym Antrenman Alanı Turu" />
+                </div>
+                <div class="field">
+                  <label for="vid-category">Bölüm / Kategori</label>
+                  <select id="vid-category" class="select">
+                    <option value="Spor Salonu">Spor Salonu</option>
+                    <option value="Açık Havuz & Spa">Açık Havuz &amp; Spa</option>
+                    <option value="PT & Antrenman">PT &amp; Antrenman</option>
+                    <option value="Tesis Tanıtım">Tesis Tanıtım</option>
+                  </select>
+                </div>
+
+                <div id="vid-file-field" class="field full">
+                  <label for="vid-file">Video Dosyası (Orijinal kalitede, sıkıştırılmadan kaydedilir)</label>
+                  <input id="vid-file" type="file" accept="video/mp4,video/webm,video/quicktime,video/*" class="input" />
+                  <div id="vid-file-meta" class="muted" style="font-size:11.5px;">MP4, WebM veya MOV dosyanız hiçbir kalite kaybı olmadan doğrudan oynatılır.</div>
+                </div>
+
+                <div id="vid-url-field" class="field full hidden">
+                  <label for="vid-url">Video Bağlantısı (Doğrudan .mp4/.webm URL, YouTube veya Vimeo)</label>
+                  <input id="vid-url" type="url" class="input" placeholder="https://... (.mp4, youtube.com/watch?v=... veya vimeo.com/...)" />
+                  <div class="muted" style="font-size:11.5px;">Canlı sitede tüm ziyaretçilerin telefonundan izlemesi için YouTube/Vimeo veya doğrudan MP4 bağlantısı da ekleyebilirsiniz.</div>
+                </div>
+
+                <div class="field">
+                  <label for="vid-orientation">Ekran Yönü (Yatay / Dikey)</label>
+                  <select id="vid-orientation" class="select">
+                    <option value="auto">✨ Otomatik Algıla (Yatay / Dikey)</option>
+                    <option value="landscape">🖥️ Yatay (16:9)</option>
+                    <option value="portrait">📱 Dikey (9:16 • Reels / Shorts)</option>
+                  </select>
+                </div>
+
+                <div class="field">
+                  <label for="vid-desc">Kısa Açıklama (Opsiyonel)</label>
+                  <input id="vid-desc" class="input" placeholder="Örn: Panoramik kardiyo alanı, serbest ağırlık ve açık havuz tanıtımı" />
+                </div>
+
+                <div class="field full" style="margin-top:4px;">
+                  <button id="vid-submit-btn" type="submit" class="btn btn-primary" style="width:100%;">+ Videoyu Orijinal Kalitede Yayınla</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="card">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
+                <div>
+                  <h3 style="margin-bottom:2px;">Yayındaki Salon Videoları</h3>
+                  <div class="muted" style="font-size:12px;">İlk sıradaki video ana sayfada öne çıkarılır • Resepsiyon ve Yönetici ekleyip silebilir</div>
+                </div>
+                <button type="button" class="btn btn-sm" onclick="navigateView('web'); setTimeout(()=>{ const el=document.getElementById('web-videos-section'); if(el) el.scrollIntoView({behavior:'smooth'}); }, 60);">Ana Sayfada Gör ↗</button>
+              </div>
+              <div id="crm-videos-list" class="crm-videos-list"></div>
+            </div>
+          </section>
+
+          <!-- 7: Personel & Yetkiler (Yönetici Özel) -->
           <section id="crm-panel-staff" class="hidden">
             <div class="card" style="margin-bottom:18px;">
               <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:14px;">
@@ -760,7 +898,7 @@
     <div class="container" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
       <div style="display:flex; align-items:center; gap:10px;">
         <div class="brand-logo-wrap" style="width:32px; height:32px;"><img src="assets/icons/icon-192.png?v=2" alt="The Apex" /></div>
-        <span>© 2026 The Apex Spa &amp; Fitness • Mövenpick Otel, Kayapınar / Diyarbakır</span>
+        <span>© 2026 The Apex Spa &amp; Fitness • <a href="https://theapexspa.com" style="color:var(--accent-bright); text-decoration:none; font-weight:600;">theapexspa.com</a> • Mövenpick Otel, Kayapınar / Diyarbakır</span>
       </div>
       <span>Spor Salonu 08:00–22:00 • Spa 13:00–00:00 • Tek Ekran Giriş &amp; Mobil QR</span>
     </div>
@@ -773,6 +911,7 @@
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <script defer src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <script src="video-db.js"></script>
   <script src="store.js"></script>
   <script src="qr.js"></script>
   <script src="app.js"></script>

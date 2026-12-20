@@ -83,9 +83,14 @@
   }
 
   function allowedTabsForRole(role) {
-    if (role === "admin") return ["members", "inside", "pos", "appointments", "logs", "staff"];
+    if (role === "admin") return ["members", "inside", "pos", "appointments", "videos", "logs", "staff"];
     if (role === "bar") return ["pos"];
-    return ["members", "inside", "pos", "appointments", "logs"];
+    return ["members", "inside", "pos", "appointments", "videos", "logs"];
+  }
+
+  function canManageVideos() {
+    const s = getActiveSession();
+    return Boolean(s && s.accountType === "staff" && (s.role === "admin" || s.role === "reception"));
   }
 
   /* =========================================================
@@ -191,6 +196,10 @@
     if (currentView === "member" && resolved !== "member") {
       stopMemberQrCamera();
     }
+    if (currentView === "web" && resolved !== "web") {
+      const bgVid = document.getElementById("web-active-video");
+      if (bgVid && typeof bgVid.pause === "function") bgVid.pause();
+    }
 
     currentView = resolved;
     ["web", "login", "member", "crm"].forEach((v) => {
@@ -205,7 +214,11 @@
 
     updateTopbarSessionUI();
 
-    if (resolved === "web") updateWebStats();
+    if (resolved === "web") {
+      activeWebVideoMuted = true;
+      updateWebStats();
+      renderWebVideos();
+    }
     if (resolved === "member") renderMemberDashboard();
     if (resolved === "crm") applyCrmRoleLayoutAndRender();
 
@@ -242,6 +255,7 @@
     posCart = [];
     pendingDeleteMemberId = null;
     pendingDeleteStaffId = null;
+    pendingDeleteVideoId = null;
     closeModal();
     const gateRes = document.getElementById("member-gate-result");
     if (gateRes) {
@@ -657,7 +671,7 @@
     const target = allowed.includes(tab) ? tab : allowed[0];
     currentCrmTab = target;
 
-    ["members", "inside", "pos", "appointments", "logs", "staff"].forEach((t) => {
+    ["members", "inside", "pos", "appointments", "videos", "logs", "staff"].forEach((t) => {
       const el = document.getElementById("crm-panel-" + t);
       if (el) el.classList.toggle("hidden", t !== target);
     });
@@ -676,6 +690,7 @@
       renderMembersTable();
       renderInsideView();
       renderAppointmentsView();
+      renderCrmVideosView();
       renderLogsView();
     }
     renderPosView();
@@ -807,9 +822,11 @@
     const sbMem = document.getElementById("sb-members-cnt");
     const sbIn = document.getElementById("sb-inside-cnt");
     const sbAppt = document.getElementById("sb-appts-cnt");
+    const sbVid = document.getElementById("sb-videos-cnt");
     if (sbMem) sbMem.textContent = s.members.length;
     if (sbIn) sbIn.textContent = stats.insideCount;
     if (sbAppt) sbAppt.textContent = todayAppts;
+    if (sbVid) sbVid.textContent = (s.videos || []).length;
 
     document.getElementById("crm-kpis").innerHTML = `
       <div class="kpi-card kpi-green">
@@ -1473,10 +1490,14 @@
   window.resetDemoState = function () {
     if (!isAdminRole()) return;
     ApexStore.resetDemo();
+    if (typeof ApexVideoDB !== "undefined") ApexVideoDB.clearAllBlobs();
     posCart = [];
+    activeWebVideoId = null;
+    pendingDeleteVideoId = null;
     dismissedGateEventId = null;
     showToast("Örnek veriler sıfırlandı.");
     renderCrmAll();
+    renderWebVideos();
   };
 
   /* =========================================================
@@ -1695,11 +1716,646 @@
   }
 
   /* =========================================================
+     SALON VİDEOLARI (ORİJİNAL KALİTE OYNATMA & YÖNETİM)
+     ========================================================= */
+  let activeWebVideoId = null;
+  let activeWebVideoMuted = true;
+  let activeCinemaVideoMuted = true;
+  let videoSourceMode = "file";
+  let pendingDeleteVideoId = null;
+
+  function ensureMutedAutoplayEmbedUrl(v) {
+    const raw = (v && v.embedUrl) || "";
+    if (!raw) return "";
+    try {
+      const u = new URL(raw);
+      if (v.sourceType === "youtube") {
+        u.searchParams.set("autoplay", "1");
+        u.searchParams.set("mute", "1");
+        u.searchParams.set("playsinline", "1");
+        u.searchParams.set("enablejsapi", "1");
+        u.searchParams.set("rel", "0");
+        u.searchParams.set("modestbranding", "1");
+        const m = u.pathname.match(/\/embed\/([A-Za-z0-9_-]{11})/);
+        if (m) {
+          u.searchParams.set("loop", "1");
+          u.searchParams.set("playlist", m[1]);
+        }
+      } else if (v.sourceType === "vimeo") {
+        u.searchParams.set("autoplay", "1");
+        u.searchParams.set("muted", "1");
+        u.searchParams.set("loop", "1");
+        u.searchParams.set("playsinline", "1");
+        u.searchParams.set("dnt", "1");
+      }
+      return u.toString();
+    } catch (e) {
+      return raw;
+    }
+  }
+
+  function applyIframeSoundState(iframeEl, provider, muted) {
+    if (!iframeEl || !iframeEl.contentWindow) return;
+    try {
+      if (provider === "youtube") {
+        iframeEl.contentWindow.postMessage(
+          JSON.stringify({ event: "command", func: muted ? "mute" : "unMute", args: [] }),
+          "*"
+        );
+        if (!muted) {
+          iframeEl.contentWindow.postMessage(
+            JSON.stringify({ event: "command", func: "setVolume", args: [100] }),
+            "*"
+          );
+        }
+      } else if (provider === "vimeo") {
+        iframeEl.contentWindow.postMessage(
+          JSON.stringify({ method: "setMuted", value: Boolean(muted) }),
+          "*"
+        );
+        if (!muted) {
+          iframeEl.contentWindow.postMessage(
+            JSON.stringify({ method: "setVolume", value: 1 }),
+            "*"
+          );
+        }
+      }
+    } catch (e) {}
+  }
+
+  function syncWebVideoSoundButtons() {
+    const vidEl = document.getElementById("web-active-video");
+    if (vidEl) {
+      activeWebVideoMuted = Boolean(vidEl.muted || vidEl.volume === 0);
+    }
+    const overlayBtn = document.getElementById("web-video-sound-overlay");
+    if (overlayBtn) {
+      overlayBtn.classList.toggle("is-unmuted", !activeWebVideoMuted);
+      overlayBtn.textContent = activeWebVideoMuted
+        ? "🔇 Sessiz Oynatılıyor • Sesi Aç"
+        : "🔊 Ses Açık • Sessize Al";
+      overlayBtn.setAttribute("aria-pressed", String(!activeWebVideoMuted));
+    }
+    const barBtn = document.getElementById("web-video-sound-btn");
+    if (barBtn) {
+      barBtn.textContent = activeWebVideoMuted ? "🔊 Sesi Aç" : "🔇 Sessize Al";
+      barBtn.classList.toggle("btn-teal", !activeWebVideoMuted);
+    }
+  }
+
+  window.toggleWebVideoSound = function () {
+    const vidEl = document.getElementById("web-active-video");
+    if (vidEl) {
+      const nextMuted = !(vidEl.muted || vidEl.volume === 0);
+      vidEl.muted = nextMuted;
+      if (!nextMuted && vidEl.volume === 0) vidEl.volume = 1;
+      activeWebVideoMuted = nextMuted;
+      const p = vidEl.play();
+      if (p && typeof p.catch === "function") p.catch(() => {});
+      syncWebVideoSoundButtons();
+      return;
+    }
+    const iframeEl = document.getElementById("web-active-iframe");
+    if (iframeEl) {
+      activeWebVideoMuted = !activeWebVideoMuted;
+      applyIframeSoundState(iframeEl, iframeEl.dataset.provider, activeWebVideoMuted);
+      syncWebVideoSoundButtons();
+    }
+  };
+
+  function syncCinemaVideoSoundButton() {
+    const vidEl = document.getElementById("cinema-active-video");
+    if (vidEl) {
+      activeCinemaVideoMuted = Boolean(vidEl.muted || vidEl.volume === 0);
+    }
+    const btn = document.getElementById("cinema-sound-btn");
+    if (btn) {
+      btn.textContent = activeCinemaVideoMuted ? "🔊 Sesi Aç" : "🔇 Sessize Al";
+      btn.classList.toggle("btn-teal", !activeCinemaVideoMuted);
+    }
+  }
+
+  window.toggleCinemaVideoSound = function () {
+    const vidEl = document.getElementById("cinema-active-video");
+    if (vidEl) {
+      const nextMuted = !(vidEl.muted || vidEl.volume === 0);
+      vidEl.muted = nextMuted;
+      if (!nextMuted && vidEl.volume === 0) vidEl.volume = 1;
+      activeCinemaVideoMuted = nextMuted;
+      const p = vidEl.play();
+      if (p && typeof p.catch === "function") p.catch(() => {});
+      syncCinemaVideoSoundButton();
+      return;
+    }
+    const iframeEl = document.getElementById("cinema-active-iframe");
+    if (iframeEl) {
+      activeCinemaVideoMuted = !activeCinemaVideoMuted;
+      applyIframeSoundState(iframeEl, iframeEl.dataset.provider, activeCinemaVideoMuted);
+      syncCinemaVideoSoundButton();
+    }
+  };
+
+  function formatVideoSpecLabel(v) {
+    const parts = [];
+    if (v.width && v.height) {
+      const tag = Math.max(v.width, v.height) >= 2160 ? "4K • " : Math.max(v.width, v.height) >= 1080 ? "Full HD • " : "";
+      parts.push(`${tag}${v.width}×${v.height}`);
+    } else if (v.sourceType === "youtube") {
+      parts.push("YouTube HD");
+    } else if (v.sourceType === "vimeo") {
+      parts.push("Vimeo HD");
+    } else {
+      parts.push("Orijinal Kalite");
+    }
+    if (v.duration > 0) {
+      const m = Math.floor(v.duration / 60);
+      const sec = String(v.duration % 60).padStart(2, "0");
+      parts.push(`${m}:${sec}`);
+    }
+    if (v.sizeBytes > 0 && typeof ApexVideoDB !== "undefined") {
+      parts.push(ApexVideoDB.formatBytes(v.sizeBytes));
+    }
+    return parts.join(" • ");
+  }
+
+  async function resolveVideoPlaybackSource(v) {
+    if (!v) return null;
+    if (v.sourceType === "youtube" || v.sourceType === "vimeo") {
+      return { kind: "iframe", provider: v.sourceType, src: ensureMutedAutoplayEmbedUrl(v) };
+    }
+    if (v.sourceType === "file" && typeof ApexVideoDB !== "undefined") {
+      const objUrl = await ApexVideoDB.getObjectUrl(v.id);
+      if (objUrl) return { kind: "video", src: objUrl, mime: v.mimeType || "video/mp4" };
+      return { kind: "missing", src: "" };
+    }
+    return { kind: "video", src: v.url, mime: v.mimeType || "video/mp4" };
+  }
+
+  function getVideoOrientation(v) {
+    if (!v) return "landscape";
+    if (v.orientation === "portrait" || v.orientation === "landscape") return v.orientation;
+    if (v.width > 0 && v.height > 0) return v.height > v.width ? "portrait" : "landscape";
+    return "landscape";
+  }
+
+  function orientationBadgeHtml(v) {
+    return getVideoOrientation(v) === "portrait"
+      ? '<span class="badge badge-indigo">📱 Dikey</span>'
+      : '<span class="badge badge-accent">🖥️ Yatay</span>';
+  }
+
+  function applyLiveVideoOrientationDom(videoId, width, height) {
+    if (!width || !height) return;
+    const isPortrait = height > width;
+    const layout = document.getElementById("web-video-showcase-layout");
+    const card = document.getElementById("web-video-theater-card");
+    const frame = document.getElementById("web-video-theater-frame");
+    const vidEl = document.getElementById("web-active-video");
+    const badgeEl = document.getElementById("web-video-orient-badge");
+    if (layout) {
+      layout.classList.toggle("is-portrait-active", isPortrait);
+      layout.classList.toggle("is-landscape-active", !isPortrait);
+    }
+    if (card) {
+      card.classList.toggle("is-portrait", isPortrait);
+      card.classList.toggle("is-landscape", !isPortrait);
+    }
+    if (frame) {
+      frame.classList.toggle("is-portrait", isPortrait);
+      frame.classList.toggle("is-landscape", !isPortrait);
+    }
+    if (vidEl) {
+      vidEl.classList.toggle("is-portrait", isPortrait);
+      vidEl.classList.toggle("is-landscape", !isPortrait);
+      vidEl.style.aspectRatio = `${width} / ${height}`;
+    }
+    if (badgeEl) {
+      badgeEl.className = isPortrait ? "badge badge-indigo" : "badge badge-accent";
+      badgeEl.textContent = isPortrait ? "📱 Dikey" : "🖥️ Yatay";
+    }
+    ApexStore.updateVideoDimensions(videoId, width, height);
+  }
+
+  async function renderWebVideos() {
+    const stage = document.getElementById("web-videos-stage");
+    if (!stage) return;
+    const videos = ApexStore.getState().videos || [];
+
+    if (!videos.length) {
+      stage.innerHTML = `
+        <div class="video-empty-stage">
+          <div>
+            <div class="eyebrow" style="margin-bottom:4px;">Yakında &amp; Yönetilebilir</div>
+            <h3 style="margin-bottom:4px;">Salon Tanıtım Videoları Alanı Hazır</h3>
+            <p class="muted" style="font-size:13px; margin:0; max-width:560px;">
+              Resepsiyon veya Yönetici panelindeki <strong>🎬 Salon Videoları</strong> bölümünden eklenen videolar, yatay veya dikey formatı bozulmadan doğrudan bu alanda sessiz olarak otomatik oynatılır (ziyaretçi isterse sesi açabilir).
+            </p>
+          </div>
+          <span class="badge badge-accent">Yatay &amp; Dikey • HD / 4K</span>
+        </div>
+      `;
+      return;
+    }
+
+    const active = videos.find((v) => v.id === activeWebVideoId) || videos[0];
+    activeWebVideoId = active.id;
+    activeWebVideoMuted = true;
+
+    const orientation = getVideoOrientation(active);
+    const isPortrait = orientation === "portrait";
+    const orientCls = isPortrait ? "is-portrait" : "is-landscape";
+    const nativeAspectStyle =
+      active.width > 0 && active.height > 0
+        ? `style="aspect-ratio: ${active.width} / ${active.height};"`
+        : isPortrait
+        ? 'style="aspect-ratio: 9 / 16;"'
+        : "";
+
+    const resolved = await resolveVideoPlaybackSource(active);
+    let playerHtml = "";
+    const hasPlayable = Boolean(resolved && resolved.kind !== "missing");
+    if (!hasPlayable) {
+      playerHtml = `
+        <div style="padding:48px 24px; text-align:center; color:#cbd5e1;">
+          <strong>Bu video bu cihazın yerel deposunda bulunamadı.</strong>
+          <div style="font-size:12.5px; margin-top:6px; color:#94a3b8;">Tüm cihazlardan izlenmesi için videoyu URL / YouTube / Vimeo bağlantısı olarak ekleyebilirsiniz.</div>
+        </div>
+      `;
+    } else if (resolved.kind === "iframe") {
+      playerHtml = `
+        <div class="video-embed-wrap ${orientCls}">
+          <iframe id="web-active-iframe" data-provider="${esc(resolved.provider)}" src="${esc(resolved.src)}" title="${esc(active.title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe>
+        </div>
+      `;
+    } else {
+      playerHtml = `
+        <video id="web-active-video" class="video-native-player ${orientCls}" ${nativeAspectStyle} autoplay muted loop playsinline controls preload="auto" ${active.posterUrl ? `poster="${esc(active.posterUrl)}"` : ""}>
+          <source src="${esc(resolved.src)}" type="${esc(resolved.mime || "video/mp4")}" />
+          Tarayıcınız bu video formatını desteklemiyor.
+        </video>
+      `;
+    }
+
+    const soundOverlayHtml = hasPlayable
+      ? `<button type="button" id="web-video-sound-overlay" class="video-sound-overlay" onclick="toggleWebVideoSound()" aria-pressed="false">🔇 Sessiz Oynatılıyor • Sesi Aç</button>`
+      : "";
+
+    const playlistHtml =
+      videos.length > 1
+        ? `
+          <div class="video-playlist" aria-label="Salon Video Listesi">
+            ${videos
+              .map(
+                (v, i) => `
+              <button type="button" class="video-playlist-item ${v.id === active.id ? "active" : ""}" onclick="selectWebVideo('${esc(v.id)}')">
+                <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+                  <span class="video-play-pill">${v.id === active.id ? "▶" : i + 1}</span>
+                  <div style="min-width:0;">
+                    <div style="font-weight:700; font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(v.title)}</div>
+                    <div class="muted" style="font-size:11.5px;">${getVideoOrientation(v) === "portrait" ? "📱 Dikey" : "🖥️ Yatay"} • ${esc(v.category)} • ${esc(formatVideoSpecLabel(v))}</div>
+                  </div>
+                </div>
+                ${v.id === active.id ? '<span class="badge badge-success">Oynatılıyor</span>' : ""}
+              </button>
+            `
+              )
+              .join("")}
+          </div>
+        `
+        : "";
+
+    stage.innerHTML = `
+      <div id="web-video-showcase-layout" class="video-showcase-layout ${videos.length > 1 ? "has-playlist" : ""} ${isPortrait ? "is-portrait-active" : "is-landscape-active"}">
+        <div id="web-video-theater-card" class="video-theater-card ${orientCls}">
+          <div id="web-video-theater-frame" class="video-theater-frame ${orientCls}">
+            ${playerHtml}
+            ${soundOverlayHtml}
+          </div>
+          <div class="video-theater-meta">
+            <div>
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+                <span class="badge badge-accent">${esc(active.category)}</span>
+                <span id="web-video-orient-badge" class="badge ${isPortrait ? "badge-indigo" : "badge-accent"}">${isPortrait ? "📱 Dikey" : "🖥️ Yatay"}</span>
+                <span class="badge badge-teal">${esc(formatVideoSpecLabel(active))}</span>
+              </div>
+              <h3 style="margin-bottom:4px;">${esc(active.title)}</h3>
+              ${active.description ? `<p class="muted" style="font-size:13px; margin:0;">${esc(active.description)}</p>` : ""}
+            </div>
+            <div class="video-theater-actions">
+              ${hasPlayable ? `<button type="button" id="web-video-sound-btn" class="btn btn-sm" onclick="toggleWebVideoSound()">🔊 Sesi Aç</button>` : ""}
+              <button type="button" class="btn btn-sm btn-primary" onclick="openVideoCinemaModal('${esc(active.id)}')">⛶ Sinema Modu</button>
+            </div>
+          </div>
+        </div>
+        ${playlistHtml}
+      </div>
+    `;
+
+    const vidEl = document.getElementById("web-active-video");
+    if (vidEl) {
+      vidEl.defaultMuted = true;
+      vidEl.muted = true;
+      vidEl.addEventListener("volumechange", syncWebVideoSoundButtons);
+      vidEl.addEventListener("loadedmetadata", function () {
+        if (vidEl.videoWidth > 0 && vidEl.videoHeight > 0) {
+          applyLiveVideoOrientationDom(active.id, vidEl.videoWidth, vidEl.videoHeight);
+        }
+      });
+      const p = vidEl.play();
+      if (p && typeof p.catch === "function") p.catch(() => {});
+    }
+    syncWebVideoSoundButtons();
+  }
+
+  window.selectWebVideo = function (videoId) {
+    activeWebVideoId = videoId;
+    activeWebVideoMuted = true;
+    renderWebVideos();
+  };
+
+  window.openVideoCinemaModal = async function (videoId) {
+    const bgVid = document.getElementById("web-active-video");
+    if (bgVid && typeof bgVid.pause === "function") bgVid.pause();
+    const v = (ApexStore.getState().videos || []).find((x) => x.id === videoId);
+    if (!v) return;
+    const resolved = await resolveVideoPlaybackSource(v);
+    activeCinemaVideoMuted = true;
+    const isPortrait = getVideoOrientation(v) === "portrait";
+    const orientCls = isPortrait ? "is-portrait" : "is-landscape";
+    const nativeAspect =
+      v.width > 0 && v.height > 0
+        ? `aspect-ratio:${v.width}/${v.height};`
+        : isPortrait
+        ? "aspect-ratio:9/16;"
+        : "";
+    let mediaHtml = "";
+    const hasPlayable = Boolean(resolved && resolved.kind !== "missing");
+    if (!hasPlayable) {
+      mediaHtml = '<div class="muted" style="padding:28px; text-align:center;">Video kaynağı bulunamadı.</div>';
+    } else if (resolved.kind === "iframe") {
+      mediaHtml = `<div class="video-embed-wrap ${orientCls}" style="border-radius:12px; overflow:hidden;"><iframe id="cinema-active-iframe" data-provider="${esc(resolved.provider)}" src="${esc(resolved.src)}" title="${esc(v.title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`;
+    } else {
+      mediaHtml = `<video id="cinema-active-video" class="video-native-player ${orientCls}" style="border-radius:12px; max-height:${isPortrait ? "76vh" : "70vh"}; ${nativeAspect}" autoplay muted loop playsinline controls preload="auto"><source src="${esc(resolved.src)}" type="${esc(resolved.mime || "video/mp4")}" /></video>`;
+    }
+
+    openModal(`
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
+        <div>
+          <div class="eyebrow">${isPortrait ? "📱 Dikey" : "🖥️ Yatay"} • ${esc(v.category)} • ${esc(formatVideoSpecLabel(v))}</div>
+          <h3>${esc(v.title)}</h3>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          ${hasPlayable ? `<button type="button" id="cinema-sound-btn" class="btn btn-sm" onclick="toggleCinemaVideoSound()">🔊 Sesi Aç</button>` : ""}
+          <button class="btn btn-sm" onclick="closeModal()">Kapat</button>
+        </div>
+      </div>
+      ${mediaHtml}
+      ${v.description ? `<p class="muted" style="font-size:13px; margin:12px 0 0;">${esc(v.description)}</p>` : ""}
+    `);
+
+    const modalBody = document.getElementById("modal-body");
+    if (modalBody) {
+      modalBody.classList.remove("modal-video-portrait", "modal-video-landscape");
+      modalBody.classList.add(isPortrait ? "modal-video-portrait" : "modal-video-landscape");
+    }
+
+    const cVid = document.getElementById("cinema-active-video");
+    if (cVid) {
+      cVid.defaultMuted = true;
+      cVid.muted = true;
+      cVid.addEventListener("volumechange", syncCinemaVideoSoundButton);
+      cVid.addEventListener("loadedmetadata", function () {
+        if (cVid.videoWidth > 0 && cVid.videoHeight > 0) {
+          const pMode = cVid.videoHeight > cVid.videoWidth;
+          cVid.style.aspectRatio = `${cVid.videoWidth} / ${cVid.videoHeight}`;
+          if (modalBody) {
+            modalBody.classList.toggle("modal-video-portrait", pMode);
+            modalBody.classList.toggle("modal-video-landscape", !pMode);
+          }
+          ApexStore.updateVideoDimensions(v.id, cVid.videoWidth, cVid.videoHeight);
+        }
+      });
+      const p = cVid.play();
+      if (p && typeof p.catch === "function") p.catch(() => {});
+    }
+    syncCinemaVideoSoundButton();
+  };
+
+  window.setVideoSourceMode = function (mode) {
+    videoSourceMode = mode === "url" ? "url" : "file";
+    document.querySelectorAll(".video-src-btn").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.vsrc === videoSourceMode);
+    });
+    const fileField = document.getElementById("vid-file-field");
+    const urlField = document.getElementById("vid-url-field");
+    if (fileField) fileField.classList.toggle("hidden", videoSourceMode !== "file");
+    if (urlField) urlField.classList.toggle("hidden", videoSourceMode !== "url");
+  };
+
+  window.handleAddSalonVideo = async function (e) {
+    e.preventDefault();
+    if (!canManageVideos()) {
+      showToast("Video ekleme yetkisi Resepsiyon ve Yönetici rollerine aittir.", true);
+      return;
+    }
+
+    const sess = getActiveSession();
+    const title = document.getElementById("vid-title").value;
+    const category = document.getElementById("vid-category").value;
+    const description = document.getElementById("vid-desc").value;
+    const orientChoice = (document.getElementById("vid-orientation") || {}).value || "auto";
+    const explicitOrientation = orientChoice === "portrait" || orientChoice === "landscape" ? orientChoice : "";
+    const submitBtn = document.getElementById("vid-submit-btn");
+
+    if (videoSourceMode === "file") {
+      const fileInput = document.getElementById("vid-file");
+      const file = fileInput && fileInput.files && fileInput.files[0];
+      if (!file) {
+        showToast("Lütfen cihazınızdan bir video dosyası seçin.", true);
+        return;
+      }
+      if (!file.type.startsWith("video/") && !/\.(mp4|webm|mov|m4v|ogg)$/i.test(file.name)) {
+        showToast("Lütfen geçerli bir video dosyası seçin (MP4, WebM, MOV).", true);
+        return;
+      }
+
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Orijinal kalitede kaydediliyor...";
+      }
+      try {
+        const vidId = "vid_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        const meta = await ApexVideoDB.probeVideoMetadata(file);
+        const detectedOrientation =
+          explicitOrientation ||
+          (meta.width > 0 && meta.height > 0 ? (meta.height > meta.width ? "portrait" : "landscape") : "");
+        await ApexVideoDB.saveBlob(vidId, file);
+        const res = ApexStore.addVideo({
+          id: vidId,
+          title,
+          category,
+          description,
+          sourceType: "file",
+          mimeType: file.type || "video/mp4",
+          fileName: file.name,
+          sizeBytes: file.size,
+          width: meta.width,
+          height: meta.height,
+          orientation: detectedOrientation,
+          duration: meta.duration,
+          addedBy: sess.displayName,
+          addedRole: sess.role
+        });
+        if (!res.ok) {
+          await ApexVideoDB.deleteBlob(vidId);
+          showToast(res.message, true);
+          return;
+        }
+        activeWebVideoId = res.video.id;
+        e.target.reset();
+        const metaEl = document.getElementById("vid-file-meta");
+        if (metaEl) metaEl.textContent = "MP4, WebM veya MOV dosyanız hiçbir kalite kaybı olmadan doğrudan oynatılır.";
+        const orientLabel = getVideoOrientation(res.video) === "portrait" ? "dikey" : "yatay";
+        showToast(`"${res.video.title}" (${orientLabel}, orijinal kalite) ana sayfada yayınlandı!`);
+        renderCrmAll();
+        renderWebVideos();
+      } catch (err) {
+        showToast((err && err.message) || "Video kaydedilirken hata oluştu.", true);
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = "+ Videoyu Orijinal Kalitede Yayınla";
+        }
+      }
+      return;
+    }
+
+    // URL / YouTube / Vimeo mode
+    const urlVal = document.getElementById("vid-url").value;
+    if (!urlVal.trim()) {
+      showToast("Lütfen bir video bağlantısı (MP4, YouTube veya Vimeo) girin.", true);
+      return;
+    }
+
+    const res = ApexStore.addVideo({
+      title,
+      category,
+      description,
+      sourceType: "url",
+      url: urlVal,
+      orientation: explicitOrientation,
+      addedBy: sess.displayName,
+      addedRole: sess.role
+    });
+    if (!res.ok) {
+      showToast(res.message, true);
+      return;
+    }
+    activeWebVideoId = res.video.id;
+    e.target.reset();
+    const orientLabel = getVideoOrientation(res.video) === "portrait" ? "dikey" : "yatay";
+    showToast(`"${res.video.title}" (${orientLabel}) ana sayfa video vitrinine eklendi!`);
+    renderCrmAll();
+    renderWebVideos();
+  };
+
+  window.renderCrmVideosView = function () {
+    const list = document.getElementById("crm-videos-list");
+    if (!list) return;
+    const videos = ApexStore.getState().videos || [];
+    const allowed = canManageVideos();
+
+    if (!videos.length) {
+      list.innerHTML = '<div class="muted" style="text-align:center; padding:22px;">Henüz eklenmiş salon videosu yok. Yukarıdan orijinal kalitede ilk videonuzu ekleyebilirsiniz.</div>';
+      return;
+    }
+
+    list.innerHTML = videos
+      .map((v, idx) => {
+        const srcBadge =
+          v.sourceType === "file"
+            ? '<span class="badge badge-success">Orijinal Dosya</span>'
+            : v.sourceType === "youtube"
+            ? '<span class="badge badge-danger">YouTube</span>'
+            : v.sourceType === "vimeo"
+            ? '<span class="badge badge-indigo">Vimeo</span>'
+            : '<span class="badge badge-accent">MP4 / URL</span>';
+        const delLabel = pendingDeleteVideoId === v.id ? "Silmeyi Onayla?" : "Sil";
+        return `
+          <div class="crm-video-row">
+            <div style="min-width:220px; flex:1;">
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:4px;">
+                ${idx === 0 ? '<span class="badge badge-gold">★ Öne Çıkan</span>' : `<span class="badge badge-accent">#${idx + 1}</span>`}
+                <span class="badge badge-teal">${esc(v.category)}</span>
+                ${orientationBadgeHtml(v)}
+                ${srcBadge}
+              </div>
+              <strong style="font-size:14.5px;">${esc(v.title)}</strong>
+              ${v.description ? `<div class="muted" style="font-size:12px; margin-top:2px;">${esc(v.description)}</div>` : ""}
+              <div class="muted" style="font-size:11.5px; margin-top:4px;">
+                ${esc(formatVideoSpecLabel(v))} • Ekleyen: <strong>${esc(v.addedBy)}</strong> (${esc(v.createdAt)})
+              </div>
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+              <button type="button" class="btn btn-sm btn-teal" onclick="openVideoCinemaModal('${esc(v.id)}')">▶ İzle</button>
+              ${
+                allowed
+                  ? `
+                    <button type="button" class="btn btn-sm" onclick="moveSalonVideo('${esc(v.id)}', -1)" ${idx === 0 ? "disabled" : ""} title="Yukarı Taşı">↑</button>
+                    <button type="button" class="btn btn-sm" onclick="moveSalonVideo('${esc(v.id)}', 1)" ${idx === videos.length - 1 ? "disabled" : ""} title="Aşağı Taşı">↓</button>
+                    <button type="button" class="btn btn-sm btn-danger" onclick="requestDeleteSalonVideo('${esc(v.id)}')">${delLabel}</button>
+                  `
+                  : ""
+              }
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+  };
+
+  window.moveSalonVideo = function (videoId, delta) {
+    if (!canManageVideos()) return;
+    if (ApexStore.moveVideo(videoId, delta)) {
+      pendingDeleteVideoId = null;
+      renderCrmVideosView();
+      renderWebVideos();
+    }
+  };
+
+  window.requestDeleteSalonVideo = async function (videoId) {
+    if (!canManageVideos()) {
+      showToast("Video silme yetkisi yalnızca Resepsiyon ve Yöneticiye aittir.", true);
+      return;
+    }
+    if (pendingDeleteVideoId !== videoId) {
+      pendingDeleteVideoId = videoId;
+      renderCrmVideosView();
+      return;
+    }
+    const res = ApexStore.deleteVideo(videoId);
+    pendingDeleteVideoId = null;
+    if (!res.ok) {
+      showToast(res.message, true);
+      renderCrmVideosView();
+      return;
+    }
+    if (res.video && res.video.sourceType === "file" && typeof ApexVideoDB !== "undefined") {
+      await ApexVideoDB.deleteBlob(res.video.id);
+    }
+    if (activeWebVideoId === videoId) activeWebVideoId = null;
+    showToast(`"${res.video.title}" silindi ve ana sayfadan kaldırıldı.`);
+    renderCrmAll();
+    renderWebVideos();
+  };
+
+  /* =========================================================
      BAŞLATMA & CANLI SEKMELER ARASI SENKRON
      ========================================================= */
   ApexStore.onSync(function () {
     dismissedGateEventId = null;
     updateWebStats();
+    renderWebVideos();
     updateTopbarSessionUI();
     if (currentView === "member") renderMemberDashboard();
     if (currentView === "crm") applyCrmRoleLayoutAndRender();
@@ -1711,12 +2367,41 @@
     const wbDate = document.getElementById("wb-date");
     if (wbDate) { wbDate.value = today; wbDate.min = today; }
 
+    const vidFileInput = document.getElementById("vid-file");
+    if (vidFileInput) {
+      vidFileInput.addEventListener("change", async function () {
+        const metaEl = document.getElementById("vid-file-meta");
+        const f = vidFileInput.files && vidFileInput.files[0];
+        if (!f || !metaEl) return;
+        const sizeStr = ApexVideoDB.formatBytes(f.size);
+        metaEl.textContent = `Seçilen dosya: ${f.name} (${sizeStr}) — çözünürlük okunuyor...`;
+        const meta = await ApexVideoDB.probeVideoMetadata(f);
+        const isVert = meta.width > 0 && meta.height > 0 && meta.height > meta.width;
+        const orientPart =
+          meta.width && meta.height
+            ? ` • ${meta.width}×${meta.height} (${isVert ? "📱 Dikey" : "🖥️ Yatay"})`
+            : "";
+        metaEl.textContent = `Hazır: ${f.name} (${sizeStr}${orientPart}) — ${isVert ? "dikey" : "yatay"} formatta ve kalite bozulmadan kaydedilecek.`;
+      });
+    }
+
     renderBentoGallery();
+    renderWebVideos();
     updateWebStats();
     updateTopbarSessionUI();
     initPwa();
 
-    if (location.hash === "#login" || location.hash === "#portal") {
+    const pathNorm = (location.pathname || "/").replace(/\/+$/, "").toLowerCase();
+    if (
+      location.hash === "#login" ||
+      location.hash === "#portal" ||
+      location.hash === "#giris" ||
+      location.hash === "#admin" ||
+      pathNorm === "/giris" ||
+      pathNorm === "/login" ||
+      pathNorm === "/admin" ||
+      pathNorm === "/portal"
+    ) {
       navigateView("portal");
     }
   });

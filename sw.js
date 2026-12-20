@@ -1,8 +1,9 @@
-const CACHE_VERSION = "the-apex-gym1-pwa-v1";
+const CACHE_VERSION = "the-apex-spa-v5";
 const PRECACHE_ASSETS = [
   "./",
   "./index.html",
   "./styles.css",
+  "./video-db.js",
   "./store.js",
   "./qr.js",
   "./app.js",

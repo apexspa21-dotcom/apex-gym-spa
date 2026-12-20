@@ -1002,6 +1002,272 @@ tr:hover td { background: rgba(148, 163, 184, 0.045); }
 /* Analytics Bars */
 .bar-row { display: grid; gap: 6px; font-size: 12.5px; margin-bottom: 13px; }
 
+/* =========================================================
+   SALON VİDEOLARI (ORİJİNAL KALİTE VİTRİN & YÖNETİM)
+   ========================================================= */
+.video-showcase-layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 18px;
+}
+
+.video-showcase-layout.has-playlist {
+  grid-template-columns: 1.45fr 0.65fr;
+  align-items: start;
+}
+
+.video-showcase-layout.has-playlist.is-portrait-active {
+  grid-template-columns: minmax(300px, 410px) minmax(280px, 1fr);
+  align-items: start;
+  justify-content: center;
+}
+
+.video-theater-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-accent);
+  border-radius: 22px;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+  width: 100%;
+}
+
+.video-theater-card.is-portrait {
+  max-width: 420px;
+  margin: 0 auto;
+}
+
+.video-showcase-layout.has-playlist.is-portrait-active .video-theater-card.is-portrait {
+  margin: 0;
+  max-width: 410px;
+}
+
+.video-theater-frame {
+  position: relative;
+  width: 100%;
+  background: #030508;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 280px;
+}
+
+.video-theater-frame.is-portrait {
+  min-height: 440px;
+  max-height: 76vh;
+}
+
+.video-native-player {
+  width: 100%;
+  max-height: 580px;
+  height: auto;
+  display: block;
+  object-fit: contain;
+  background: #000000;
+}
+
+.video-theater-frame.is-portrait .video-native-player,
+.video-native-player.is-portrait {
+  max-height: 76vh;
+  width: 100%;
+  height: auto;
+}
+
+.video-embed-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #000000;
+}
+
+.video-embed-wrap.is-portrait {
+  aspect-ratio: 9 / 16;
+  max-height: 76vh;
+  width: 100%;
+}
+
+.video-embed-wrap iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.video-theater-meta {
+  padding: 16px 20px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.video-theater-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.video-sound-overlay {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(125, 211, 252, 0.55);
+  background: rgba(7, 11, 20, 0.82);
+  backdrop-filter: blur(10px);
+  color: #f8fafc;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+  transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease;
+}
+
+.video-sound-overlay:hover {
+  transform: translateY(-1px);
+  background: rgba(14, 165, 233, 0.9);
+  border-color: #7dd3fc;
+}
+
+.video-sound-overlay.is-unmuted {
+  border-color: rgba(45, 212, 191, 0.65);
+  background: rgba(13, 148, 136, 0.86);
+}
+
+.video-playlist {
+  display: grid;
+  gap: 10px;
+  max-height: 600px;
+  overflow-y: auto;
+}
+
+.video-playlist-item {
+  width: 100%;
+  text-align: left;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px 14px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  transition: all 0.16s ease;
+}
+
+.video-playlist-item:hover {
+  border-color: var(--border-accent);
+  background: var(--bg-hover);
+  transform: translateY(-1px);
+}
+
+.video-playlist-item.active {
+  border-color: var(--accent);
+  background: linear-gradient(95deg, var(--accent-soft), var(--bg-card));
+}
+
+.video-play-pill {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-bright);
+  border: 1px solid var(--border-accent);
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+
+.video-empty-stage {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+  padding: 26px 24px;
+  border-radius: 20px;
+  border: 1px dashed var(--border-accent);
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.06), var(--bg-card));
+}
+
+.video-source-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  padding: 5px;
+  margin-bottom: 16px;
+}
+
+.video-src-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  padding: 9px 12px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.video-src-btn.active {
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-deep) 100%);
+  color: #ffffff;
+}
+
+.crm-videos-list {
+  display: grid;
+  gap: 12px;
+}
+
+.crm-video-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 13px 16px;
+}
+
+@media (max-width: 980px) {
+  .video-showcase-layout.has-playlist,
+  .video-showcase-layout.has-playlist.is-portrait-active {
+    grid-template-columns: 1fr;
+  }
+  .video-showcase-layout.has-playlist.is-portrait-active .video-theater-card.is-portrait {
+    margin: 0 auto;
+  }
+}
+
+.modal.modal-video-portrait {
+  max-width: 460px;
+}
+
+.modal.modal-video-landscape {
+  max-width: 860px;
+}
+
+@media (max-width: 640px) {
+  .video-source-toggle {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Modal & Toast */
 .modal-backdrop {
   position: fixed; inset: 0; background: rgba(3, 6, 12, 0.78); backdrop-filter: blur(8px);

@@ -35,6 +35,14 @@
     const backdrop = document.getElementById("modal-backdrop");
     if (!backdrop) return;
     if (!e || e.target.id === "modal-backdrop") {
+      const body = document.getElementById("modal-body");
+      if (body) {
+        body.querySelectorAll("video").forEach((v) => {
+          try { v.pause(); } catch (err) {}
+        });
+        body.classList.remove("modal-video-portrait", "modal-video-landscape");
+        body.innerHTML = "";
+      }
       backdrop.classList.add("hidden");
     }
   }
