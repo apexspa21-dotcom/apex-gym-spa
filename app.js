@@ -1723,6 +1723,104 @@
   let activeCinemaVideoMuted = true;
   let videoSourceMode = "file";
   let pendingDeleteVideoId = null;
+  let webVideoRenderToken = 0;
+  let cinemaVideoRenderToken = 0;
+
+  function inferVideoMimeFromVideo(v) {
+    if (!v) return "";
+    if (v.sourceType === "file") {
+      if (v.mimeType) return v.mimeType;
+      if (typeof ApexVideoDB !== "undefined" && typeof ApexVideoDB.inferMimeFromName === "function") {
+        return ApexVideoDB.inferMimeFromName(v.fileName);
+      }
+      return "";
+    }
+    if (typeof ApexVideoDB !== "undefined" && typeof ApexVideoDB.inferMimeFromName === "function") {
+      const fromUrl = ApexVideoDB.inferMimeFromName(v.url);
+      if (fromUrl) return fromUrl;
+    }
+    return v.mimeType || "";
+  }
+
+  function renderVideoPlaybackError(containerEl, video, resolvedSrc, isModal) {
+    if (!containerEl) return;
+    if (!isModal) {
+      const overlayBtn = document.getElementById("web-video-sound-overlay");
+      if (overlayBtn) overlayBtn.classList.add("hidden");
+      const barBtn = document.getElementById("web-video-sound-btn");
+      if (barBtn) barBtn.classList.add("hidden");
+    } else {
+      const btn = document.getElementById("cinema-sound-btn");
+      if (btn) btn.classList.add("hidden");
+    }
+    const isMovOrHevc = /\.mov(\?|$)/i.test((video && (video.fileName || video.url)) || "") || /quicktime/i.test((video && video.mimeType) || "");
+    const hint = isMovOrHevc
+      ? "Bu tarayıcı bu .MOV / HEVC (H.265) kodekli videoyu doğrudan oynatamıyor. Videoyu <strong>MP4 (H.264)</strong> formatında kaydedip tekrar yükleyin veya YouTube/Vimeo bağlantısı ekleyin."
+      : "Video dosyası okunamadı veya kullanılan kodek bu tarayıcı tarafından desteklenmiyor. <strong>MP4 (H.264)</strong> formatında yüklemeniz veya YouTube/Vimeo bağlantısı eklemeniz önerilir.";
+    const safeName = esc((video && (video.fileName || video.title)) || "salon-videosu.mp4");
+    const linkHtml = resolvedSrc
+      ? `<a class="btn btn-sm" href="${esc(resolvedSrc)}" ${video && video.sourceType === "file" ? `download="${safeName}"` : 'target="_blank" rel="noopener noreferrer"'}>${video && video.sourceType === "file" ? "⬇ Dosyayı İndir / Kontrol Et" : "↗ Bağlantıyı Yeni Sekmede Aç"}</a>`
+      : "";
+    containerEl.innerHTML = `
+      <div class="video-error-box">
+        <strong>⚠ Video bu tarayıcıda oynatılamadı</strong>
+        <div class="muted">${hint}</div>
+        ${linkHtml}
+      </div>
+    `;
+  }
+
+  function attachNativeVideoGuards(vidEl, opts) {
+    if (!vidEl) return;
+    const { video, containerEl, isModal, onLoadedMeta, onStateChange, shouldAutoplay, renderTokenCheck } = opts;
+    let retriedAsMp4 = false;
+    let currentSrc = vidEl.getAttribute("src") || "";
+
+    vidEl.defaultMuted = true;
+    vidEl.muted = true;
+    vidEl.addEventListener("volumechange", onStateChange);
+    vidEl.addEventListener("play", onStateChange);
+    vidEl.addEventListener("playing", onStateChange);
+    vidEl.addEventListener("pause", onStateChange);
+    vidEl.addEventListener("loadedmetadata", function () {
+      if (renderTokenCheck && !renderTokenCheck()) return;
+      if (onLoadedMeta && vidEl.videoWidth > 0 && vidEl.videoHeight > 0) {
+        onLoadedMeta(vidEl.videoWidth, vidEl.videoHeight);
+      }
+      onStateChange();
+    });
+    vidEl.addEventListener("error", async function () {
+      if (renderTokenCheck && !renderTokenCheck()) return;
+      // Retry local file once with an mp4-typed zero-copy Blob slice (fixes Chromium .mov/quicktime demuxing quirks)
+      if (!retriedAsMp4 && video && video.sourceType === "file" && typeof ApexVideoDB !== "undefined") {
+        const mime = inferVideoMimeFromVideo(video);
+        if (/quicktime|m4v|x-m4v/i.test(mime) || /\.(mov|qt|m4v)$/i.test(video.fileName || "") || !mime) {
+          retriedAsMp4 = true;
+          try {
+            const altUrl = await ApexVideoDB.getObjectUrl(video.id, "video/mp4");
+            if (renderTokenCheck && !renderTokenCheck()) return;
+            if (altUrl && altUrl !== currentSrc) {
+              currentSrc = altUrl;
+              vidEl.src = altUrl;
+              vidEl.load();
+              if (shouldAutoplay) {
+                const retryPlay = vidEl.play();
+                if (retryPlay && typeof retryPlay.catch === "function") retryPlay.catch(() => onStateChange());
+              }
+              return;
+            }
+          } catch (e) {}
+        }
+      }
+      renderVideoPlaybackError(containerEl, video, currentSrc, isModal);
+    });
+
+    if (shouldAutoplay) {
+      const p = vidEl.play();
+      if (p && typeof p.catch === "function") p.catch(() => onStateChange());
+    }
+    onStateChange();
+  }
 
   function ensureMutedAutoplayEmbedUrl(v) {
     const raw = (v && v.embedUrl) || "";
@@ -1785,15 +1883,21 @@
 
   function syncWebVideoSoundButtons() {
     const vidEl = document.getElementById("web-active-video");
+    let isPaused = false;
     if (vidEl) {
       activeWebVideoMuted = Boolean(vidEl.muted || vidEl.volume === 0);
+      isPaused = Boolean(vidEl.paused);
     }
     const overlayBtn = document.getElementById("web-video-sound-overlay");
     if (overlayBtn) {
-      overlayBtn.classList.toggle("is-unmuted", !activeWebVideoMuted);
-      overlayBtn.textContent = activeWebVideoMuted
-        ? "🔇 Sessiz Oynatılıyor • Sesi Aç"
-        : "🔊 Ses Açık • Sessize Al";
+      overlayBtn.classList.toggle("is-unmuted", !activeWebVideoMuted && !isPaused);
+      if (vidEl && isPaused) {
+        overlayBtn.textContent = activeWebVideoMuted ? "▶ Oynat / Sesi Aç" : "▶ Oynat";
+      } else {
+        overlayBtn.textContent = activeWebVideoMuted
+          ? "🔇 Sessiz Oynatılıyor • Sesi Aç"
+          : "🔊 Ses Açık • Sessize Al";
+      }
       overlayBtn.setAttribute("aria-pressed", String(!activeWebVideoMuted));
     }
     const barBtn = document.getElementById("web-video-sound-btn");
@@ -1885,10 +1989,10 @@
     }
     if (v.sourceType === "file" && typeof ApexVideoDB !== "undefined") {
       const objUrl = await ApexVideoDB.getObjectUrl(v.id);
-      if (objUrl) return { kind: "video", src: objUrl, mime: v.mimeType || "video/mp4" };
+      if (objUrl) return { kind: "video", src: objUrl, mime: inferVideoMimeFromVideo(v) };
       return { kind: "missing", src: "" };
     }
-    return { kind: "video", src: v.url, mime: v.mimeType || "video/mp4" };
+    return { kind: "video", src: v.url, mime: inferVideoMimeFromVideo(v) };
   }
 
   function getVideoOrientation(v) {
@@ -1939,6 +2043,7 @@
   async function renderWebVideos() {
     const stage = document.getElementById("web-videos-stage");
     if (!stage) return;
+    const myToken = ++webVideoRenderToken;
     const videos = ApexStore.getState().videos || [];
 
     if (!videos.length) {
@@ -1972,13 +2077,14 @@
         : "";
 
     const resolved = await resolveVideoPlaybackSource(active);
+    if (myToken !== webVideoRenderToken) return;
     let playerHtml = "";
     const hasPlayable = Boolean(resolved && resolved.kind !== "missing");
     if (!hasPlayable) {
       playerHtml = `
-        <div style="padding:48px 24px; text-align:center; color:#cbd5e1;">
+        <div class="video-error-box">
           <strong>Bu video bu cihazın yerel deposunda bulunamadı.</strong>
-          <div style="font-size:12.5px; margin-top:6px; color:#94a3b8;">Tüm cihazlardan izlenmesi için videoyu URL / YouTube / Vimeo bağlantısı olarak ekleyebilirsiniz.</div>
+          <div class="muted">Tüm cihazlardan izlenmesi için videoyu URL / YouTube / Vimeo bağlantısı olarak ekleyebilirsiniz.</div>
         </div>
       `;
     } else if (resolved.kind === "iframe") {
@@ -1989,8 +2095,7 @@
       `;
     } else {
       playerHtml = `
-        <video id="web-active-video" class="video-native-player ${orientCls}" ${nativeAspectStyle} autoplay muted loop playsinline controls preload="auto" ${active.posterUrl ? `poster="${esc(active.posterUrl)}"` : ""}>
-          <source src="${esc(resolved.src)}" type="${esc(resolved.mime || "video/mp4")}" />
+        <video id="web-active-video" class="video-native-player ${orientCls}" ${nativeAspectStyle} src="${esc(resolved.src)}" autoplay muted loop playsinline controls preload="auto" ${active.posterUrl ? `poster="${esc(active.posterUrl)}"` : ""}>
           Tarayıcınız bu video formatını desteklemiyor.
         </video>
       `;
@@ -2052,19 +2157,20 @@
     `;
 
     const vidEl = document.getElementById("web-active-video");
+    const frameEl = document.getElementById("web-video-theater-frame");
     if (vidEl) {
-      vidEl.defaultMuted = true;
-      vidEl.muted = true;
-      vidEl.addEventListener("volumechange", syncWebVideoSoundButtons);
-      vidEl.addEventListener("loadedmetadata", function () {
-        if (vidEl.videoWidth > 0 && vidEl.videoHeight > 0) {
-          applyLiveVideoOrientationDom(active.id, vidEl.videoWidth, vidEl.videoHeight);
-        }
+      attachNativeVideoGuards(vidEl, {
+        video: active,
+        containerEl: frameEl,
+        isModal: false,
+        shouldAutoplay: currentView === "web",
+        renderTokenCheck: () => myToken === webVideoRenderToken,
+        onLoadedMeta: (w, h) => applyLiveVideoOrientationDom(active.id, w, h),
+        onStateChange: syncWebVideoSoundButtons
       });
-      const p = vidEl.play();
-      if (p && typeof p.catch === "function") p.catch(() => {});
+    } else {
+      syncWebVideoSoundButtons();
     }
-    syncWebVideoSoundButtons();
   }
 
   window.selectWebVideo = function (videoId) {
@@ -2074,11 +2180,13 @@
   };
 
   window.openVideoCinemaModal = async function (videoId) {
+    const myToken = ++cinemaVideoRenderToken;
     const bgVid = document.getElementById("web-active-video");
     if (bgVid && typeof bgVid.pause === "function") bgVid.pause();
     const v = (ApexStore.getState().videos || []).find((x) => x.id === videoId);
     if (!v) return;
     const resolved = await resolveVideoPlaybackSource(v);
+    if (myToken !== cinemaVideoRenderToken) return;
     activeCinemaVideoMuted = true;
     const isPortrait = getVideoOrientation(v) === "portrait";
     const orientCls = isPortrait ? "is-portrait" : "is-landscape";
@@ -2091,11 +2199,11 @@
     let mediaHtml = "";
     const hasPlayable = Boolean(resolved && resolved.kind !== "missing");
     if (!hasPlayable) {
-      mediaHtml = '<div class="muted" style="padding:28px; text-align:center;">Video kaynağı bulunamadı.</div>';
+      mediaHtml = '<div class="video-error-box"><strong>Video kaynağı bulunamadı.</strong><div class="muted">Bu video bu cihazın yerel deposunda yok veya silinmiş olabilir.</div></div>';
     } else if (resolved.kind === "iframe") {
       mediaHtml = `<div class="video-embed-wrap ${orientCls}" style="border-radius:12px; overflow:hidden;"><iframe id="cinema-active-iframe" data-provider="${esc(resolved.provider)}" src="${esc(resolved.src)}" title="${esc(v.title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`;
     } else {
-      mediaHtml = `<video id="cinema-active-video" class="video-native-player ${orientCls}" style="border-radius:12px; max-height:${isPortrait ? "76vh" : "70vh"}; ${nativeAspect}" autoplay muted loop playsinline controls preload="auto"><source src="${esc(resolved.src)}" type="${esc(resolved.mime || "video/mp4")}" /></video>`;
+      mediaHtml = `<video id="cinema-active-video" class="video-native-player ${orientCls}" style="border-radius:12px; max-height:${isPortrait ? "76vh" : "70vh"}; ${nativeAspect}" src="${esc(resolved.src)}" autoplay muted loop playsinline controls preload="auto"></video>`;
     }
 
     openModal(`
@@ -2109,7 +2217,7 @@
           <button class="btn btn-sm" onclick="closeModal()">Kapat</button>
         </div>
       </div>
-      ${mediaHtml}
+      <div id="cinema-video-container">${mediaHtml}</div>
       ${v.description ? `<p class="muted" style="font-size:13px; margin:12px 0 0;">${esc(v.description)}</p>` : ""}
     `);
 
@@ -2120,25 +2228,28 @@
     }
 
     const cVid = document.getElementById("cinema-active-video");
+    const cContainer = document.getElementById("cinema-video-container");
     if (cVid) {
-      cVid.defaultMuted = true;
-      cVid.muted = true;
-      cVid.addEventListener("volumechange", syncCinemaVideoSoundButton);
-      cVid.addEventListener("loadedmetadata", function () {
-        if (cVid.videoWidth > 0 && cVid.videoHeight > 0) {
-          const pMode = cVid.videoHeight > cVid.videoWidth;
-          cVid.style.aspectRatio = `${cVid.videoWidth} / ${cVid.videoHeight}`;
+      attachNativeVideoGuards(cVid, {
+        video: v,
+        containerEl: cContainer,
+        isModal: true,
+        shouldAutoplay: true,
+        renderTokenCheck: () => myToken === cinemaVideoRenderToken,
+        onLoadedMeta: (w, h) => {
+          const pMode = h > w;
+          cVid.style.aspectRatio = `${w} / ${h}`;
           if (modalBody) {
             modalBody.classList.toggle("modal-video-portrait", pMode);
             modalBody.classList.toggle("modal-video-landscape", !pMode);
           }
-          ApexStore.updateVideoDimensions(v.id, cVid.videoWidth, cVid.videoHeight);
-        }
+          ApexStore.updateVideoDimensions(v.id, w, h);
+        },
+        onStateChange: syncCinemaVideoSoundButton
       });
-      const p = cVid.play();
-      if (p && typeof p.catch === "function") p.catch(() => {});
+    } else {
+      syncCinemaVideoSoundButton();
     }
-    syncCinemaVideoSoundButton();
   };
 
   window.setVideoSourceMode = function (mode) {
@@ -2190,13 +2301,19 @@
           explicitOrientation ||
           (meta.width > 0 && meta.height > 0 ? (meta.height > meta.width ? "portrait" : "landscape") : "");
         await ApexVideoDB.saveBlob(vidId, file);
+        const fileMime =
+          file.type ||
+          (typeof ApexVideoDB !== "undefined" && typeof ApexVideoDB.inferMimeFromName === "function"
+            ? ApexVideoDB.inferMimeFromName(file.name)
+            : "") ||
+          "video/mp4";
         const res = ApexStore.addVideo({
           id: vidId,
           title,
           category,
           description,
           sourceType: "file",
-          mimeType: file.type || "video/mp4",
+          mimeType: fileMime,
           fileName: file.name,
           sizeBytes: file.size,
           width: meta.width,
@@ -2376,6 +2493,10 @@
         const sizeStr = ApexVideoDB.formatBytes(f.size);
         metaEl.textContent = `Seçilen dosya: ${f.name} (${sizeStr}) — çözünürlük okunuyor...`;
         const meta = await ApexVideoDB.probeVideoMetadata(f);
+        if (meta.error) {
+          metaEl.textContent = `⚠ Uyarı: ${f.name} (${sizeStr}) bu tarayıcıda oynatılamıyor olabilir (ör. iPhone HEVC/.MOV). Sorunsuz oynatma için MP4 (H.264) önerilir.`;
+          return;
+        }
         const isVert = meta.width > 0 && meta.height > 0 && meta.height > meta.width;
         const orientPart =
           meta.width && meta.height

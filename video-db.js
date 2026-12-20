@@ -3,7 +3,18 @@
   const DB_VERSION = 1;
   const STORE_NAME = "video_blobs";
 
+  const MAX_MEMORY_COPY_BYTES = 120 * 1024 * 1024;
   const urlCache = new Map();
+
+  function inferMimeFromName(name) {
+    const clean = String(name || "").split("?")[0].split("#")[0].toLowerCase();
+    if (clean.endsWith(".webm")) return "video/webm";
+    if (clean.endsWith(".ogg") || clean.endsWith(".ogv")) return "video/ogg";
+    if (clean.endsWith(".mov") || clean.endsWith(".qt")) return "video/quicktime";
+    if (clean.endsWith(".m4v")) return "video/x-m4v";
+    if (clean.endsWith(".mp4")) return "video/mp4";
+    return "";
+  }
 
   function openDB() {
     return new Promise((resolve, reject) => {
@@ -29,16 +40,31 @@
 
   /**
    * Saves the original untouched File/Blob directly in IndexedDB without any compression or re-encoding.
+   * For files up to 120 MB, bytes are materialized into a standalone Blob so resetting the file input
+   * or OS file handle revocation can never break playback later.
    */
   async function saveBlob(id, fileOrBlob) {
     const db = await openDB();
+    const mime =
+      (fileOrBlob && fileOrBlob.type) ||
+      inferMimeFromName(fileOrBlob && fileOrBlob.name) ||
+      "video/mp4";
+    let blobToStore = fileOrBlob;
+    if (fileOrBlob && typeof fileOrBlob.arrayBuffer === "function" && (fileOrBlob.size || 0) > 0 && fileOrBlob.size <= MAX_MEMORY_COPY_BYTES) {
+      try {
+        const buf = await fileOrBlob.arrayBuffer();
+        blobToStore = new Blob([buf], { type: mime });
+      } catch (e) {
+        blobToStore = fileOrBlob;
+      }
+    }
     return new Promise((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, "readwrite");
       tx.objectStore(STORE_NAME).put({
         id,
-        blob: fileOrBlob,
-        type: fileOrBlob.type || "video/mp4",
-        size: fileOrBlob.size || 0,
+        blob: blobToStore,
+        type: mime,
+        size: blobToStore.size || fileOrBlob.size || 0,
         savedAt: Date.now()
       });
       tx.oncomplete = function () {
@@ -65,22 +91,27 @@
     });
   }
 
-  async function getObjectUrl(id) {
-    if (urlCache.has(id)) return urlCache.get(id);
+  async function getObjectUrl(id, overrideMime) {
+    const cacheKey = overrideMime ? `${id}::${overrideMime}` : id;
+    if (urlCache.has(cacheKey)) return urlCache.get(cacheKey);
     const blob = await getBlob(id);
-    if (!blob) return null;
-    const objUrl = URL.createObjectURL(blob);
-    urlCache.set(id, objUrl);
+    if (!blob || !(blob instanceof Blob) || blob.size === 0) return null;
+    const finalBlob = overrideMime && blob.type !== overrideMime ? blob.slice(0, blob.size, overrideMime) : blob;
+    const objUrl = URL.createObjectURL(finalBlob);
+    urlCache.set(cacheKey, objUrl);
     return objUrl;
   }
 
   function revokeUrl(id) {
-    if (urlCache.has(id)) {
-      try {
-        URL.revokeObjectURL(urlCache.get(id));
-      } catch (e) {}
-      urlCache.delete(id);
-    }
+    const prefix = id + "::";
+    Array.from(urlCache.keys()).forEach((key) => {
+      if (key === id || key.startsWith(prefix)) {
+        try {
+          URL.revokeObjectURL(urlCache.get(key));
+        } catch (e) {}
+        urlCache.delete(key);
+      }
+    });
   }
 
   async function deleteBlob(id) {
@@ -141,18 +172,20 @@
         resolve(meta);
       }
 
-      const timer = setTimeout(() => done({ width: 0, height: 0, duration: 0 }), 3500);
+      const timer = setTimeout(() => done({ width: 0, height: 0, duration: 0, error: false, timedOut: true }), 4500);
       vid.onloadedmetadata = function () {
         clearTimeout(timer);
         done({
           width: vid.videoWidth || 0,
           height: vid.videoHeight || 0,
-          duration: Number.isFinite(vid.duration) ? Math.round(vid.duration) : 0
+          duration: Number.isFinite(vid.duration) ? Math.round(vid.duration) : 0,
+          error: false,
+          timedOut: false
         });
       };
       vid.onerror = function () {
         clearTimeout(timer);
-        done({ width: 0, height: 0, duration: 0 });
+        done({ width: 0, height: 0, duration: 0, error: true, timedOut: false });
       };
       vid.src = srcUrl;
     });
@@ -172,6 +205,7 @@
     deleteBlob,
     clearAllBlobs,
     probeVideoMetadata,
+    inferMimeFromName,
     formatBytes
   };
 })(window);
